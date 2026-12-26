@@ -3,7 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
-import { cancelOrderApi, getOrdersApi } from '../api/order'
+import { cancelOrderApi, getOrdersApi, payOrderApi } from '../api/order'
 import { orderStatusMeta } from '../utils/order'
 import { formatDateTime } from '../../admin/utils/product'
 import type { Order, OrderStatus } from '../types/order'
@@ -32,6 +32,21 @@ async function load() {
 function search() {
   query.pageNum = 1
   load()
+}
+
+async function pay(order: Order) {
+  try {
+    await ElMessageBox.confirm(`使用模拟支付完成订单“${order.orderNo}”，支付金额为 ¥${order.totalAmount.toFixed(2)}。`, '模拟支付', {
+      type: 'info', confirmButtonText: '确认支付', cancelButtonText: '取消',
+    })
+    await payOrderApi(order.id)
+    ElMessage.success('支付成功')
+    await load()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error instanceof Error ? error.message : '支付失败')
+    }
+  }
 }
 
 async function cancel(order: Order) {
@@ -67,6 +82,9 @@ async function cancel(order: Order) {
           <el-form-item label="订单状态">
             <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 180px">
               <el-option label="待支付" value="PENDING_PAYMENT" />
+              <el-option label="支付中" value="PAYING" />
+              <el-option label="已支付" value="PAID" />
+              <el-option label="取消中" value="CANCELLING" />
               <el-option label="已取消" value="CANCELLED" />
             </el-select>
           </el-form-item>
@@ -97,9 +115,12 @@ async function cancel(order: Order) {
           <el-table-column label="创建时间" width="170">
             <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="140" align="center" fixed="right">
+          <el-table-column label="操作" width="210" align="center" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="router.push(`/orders/${row.id}`)">详情</el-button>
+              <el-button v-if="row.status === 'PENDING_PAYMENT' || row.status === 'PAYING'" link type="success" @click="pay(row)">
+                {{ row.status === 'PAYING' ? '继续支付' : '支付' }}
+              </el-button>
               <el-button v-if="row.status === 'PENDING_PAYMENT'" link type="danger" @click="cancel(row)">取消</el-button>
             </template>
           </el-table-column>

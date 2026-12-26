@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
 import AppImage from '../../../shared/components/AppImage.vue'
-import { cancelOrderApi, getOrderApi } from '../api/order'
+import { cancelOrderApi, getOrderApi, payOrderApi } from '../api/order'
 import { orderStatusMeta } from '../utils/order'
 import { formatDateTime } from '../../admin/utils/product'
 import type { Order, OrderStatus } from '../types/order'
@@ -14,6 +14,7 @@ const router = useRouter()
 const order = ref<Order | null>(null)
 const loading = ref(false)
 const cancelling = ref(false)
+const paying = ref(false)
 
 onMounted(load)
 
@@ -25,6 +26,24 @@ async function load() {
     ElMessage.error(error instanceof Error ? error.message : '订单加载失败')
   } finally {
     loading.value = false
+  }
+}
+
+async function pay() {
+  if (!order.value) return
+  try {
+    await ElMessageBox.confirm(`使用模拟支付完成订单，支付金额为 ¥${order.value.totalAmount.toFixed(2)}。`, '模拟支付', {
+      type: 'info', confirmButtonText: '确认支付', cancelButtonText: '取消',
+    })
+    paying.value = true
+    order.value = await payOrderApi(order.value.id)
+    ElMessage.success('支付成功')
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error instanceof Error ? error.message : '支付失败')
+    }
+  } finally {
+    paying.value = false
   }
 }
 
@@ -59,6 +78,12 @@ async function cancel() {
         <div>
           <el-button @click="router.push('/orders')">返回订单列表</el-button>
           <el-button
+            v-if="order?.status === 'PENDING_PAYMENT' || order?.status === 'PAYING'"
+            type="primary"
+            :loading="paying"
+            @click="pay"
+          >{{ order.status === 'PAYING' ? '继续支付' : '模拟支付' }}</el-button>
+          <el-button
             v-if="order?.status === 'PENDING_PAYMENT'"
             type="danger"
             :loading="cancelling"
@@ -80,6 +105,8 @@ async function cancel() {
           </div>
           <el-descriptions :column="2" border>
             <el-descriptions-item label="下单时间">{{ formatDateTime(order.createdAt) }}</el-descriptions-item>
+            <el-descriptions-item label="支付截止">{{ formatDateTime(order.expiresAt) }}</el-descriptions-item>
+            <el-descriptions-item label="支付时间">{{ formatDateTime(order.paidAt) }}</el-descriptions-item>
             <el-descriptions-item label="取消时间">{{ formatDateTime(order.cancelledAt) }}</el-descriptions-item>
             <el-descriptions-item label="收件人">{{ order.receiverName }} · {{ order.receiverPhone }}</el-descriptions-item>
             <el-descriptions-item label="收货地址">{{ order.fullAddress }}</el-descriptions-item>

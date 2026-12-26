@@ -1,4 +1,4 @@
-export type OrderStatus = 'PENDING_PAYMENT' | 'CANCELLED'
+export type OrderStatus = 'PENDING_PAYMENT' | 'PAYING' | 'PAID' | 'CANCELLING' | 'CANCELLED'
 
 export interface OrderItem {
   id: string
@@ -24,6 +24,8 @@ export interface Order {
   fullAddress: string
   createdAt: string
   cancelledAt: string | null
+  paidAt: string | null
+  expiresAt: string
   version: number
   items: OrderItem[]
 }

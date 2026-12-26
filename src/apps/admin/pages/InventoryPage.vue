@@ -30,6 +30,7 @@ const operationMeta: Record<InventoryFlow['operationType'], { label: string; typ
   OUTBOUND: { label: '出库', type: 'warning' },
   RESERVE: { label: '预占', type: 'primary' },
   RELEASE: { label: '释放', type: 'info' },
+  DEDUCT: { label: '扣减', type: 'warning' },
 }
 
 onMounted(async () => {

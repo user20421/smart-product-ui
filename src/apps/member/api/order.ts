@@ -14,6 +14,10 @@ export function getOrderApi(id: string) {
   return get<Order>(`/orders/${id}`)
 }
 
+export function payOrderApi(id: string, requestNo = crypto.randomUUID()) {
+  return post<Order>(`/orders/${id}/pay`, { requestNo })
+}
+
 export function cancelOrderApi(id: string) {
   return post<Order>(`/orders/${id}/cancel`)
 }
