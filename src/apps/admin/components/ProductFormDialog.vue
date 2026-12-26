@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { createProductApi, updateProductApi } from '../api/product'
 import type { Brand, CategoryNode, Product } from '../types'
+import ImageUploadField from './ImageUploadField.vue'
 
 interface CategoryOption {
   value: string
@@ -144,8 +145,8 @@ async function submit() {
       <el-form-item label="副标题">
         <el-input v-model="form.subTitle" maxlength="255" placeholder="一句话介绍商品特点" />
       </el-form-item>
-      <el-form-item label="主图地址">
-        <el-input v-model="form.mainImage" maxlength="512" placeholder="https://example.com/product.png" />
+      <el-form-item label="商品主图">
+        <ImageUploadField v-model="form.mainImage" :spu-id="product?.id" />
         <div class="form-tip">上架前需要设置主图；未设置时列表会显示图片占位面板。</div>
       </el-form-item>
       <el-form-item label="商品详情">

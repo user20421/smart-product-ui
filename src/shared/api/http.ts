@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios'
+import type { AxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '../types/api'
 
 const http = axios.create({
@@ -51,8 +52,8 @@ export async function get<T>(url: string, params?: Record<string, unknown>): Pro
   return response.data.data
 }
 
-export async function post<T>(url: string, data?: unknown): Promise<T> {
-  const response = await http.post<ApiResponse<T>>(url, data)
+export async function post<T>(url: string, data?: unknown, config?: AxiosRequestConfig): Promise<T> {
+  const response = await http.post<ApiResponse<T>>(url, data, config)
   return response.data.data
 }
 

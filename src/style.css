@@ -1150,6 +1150,25 @@ a {
   margin: 8px 0 0;
 }
 
+.image-upload-field {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  gap: 12px;
+}
+
+.image-upload-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+.image-upload-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
 @media (max-width: 900px) {
   .checkout-grid {
     grid-template-columns: 1fr;

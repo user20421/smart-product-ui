@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { createSkuApi, updateSkuApi } from '../api/product'
 import type { Sku } from '../types'
+import ImageUploadField from './ImageUploadField.vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -125,8 +126,8 @@ async function submit() {
       <el-form-item label="商品条码">
         <el-input v-model="form.barcode" maxlength="32" placeholder="选填，且不能与其他 SKU 重复" />
       </el-form-item>
-      <el-form-item label="图片地址">
-        <el-input v-model="form.imageUrl" maxlength="512" placeholder="选填" />
+      <el-form-item label="SKU 图片">
+        <ImageUploadField v-model="form.imageUrl" :spu-id="spuId" />
       </el-form-item>
       <el-form-item label="状态">
         <el-radio-group v-model="form.status">
