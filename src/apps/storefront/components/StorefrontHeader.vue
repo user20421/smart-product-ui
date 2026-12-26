@@ -19,6 +19,7 @@ async function logout() {
     <nav>
       <button @click="router.push('/storefront')">首页</button>
       <button @click="router.push('/cart')">购物车</button>
+      <button v-if="member.isLoggedIn" @click="router.push('/orders')">我的订单</button>
       <button v-if="member.isLoggedIn" @click="router.push('/member/center')">会员中心</button>
       <button v-else @click="router.push('/member/login')">登录 / 注册</button>
       <button @click="router.push('/admin/login')">后台管理</button>

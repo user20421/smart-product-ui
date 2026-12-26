@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
 import AppImage from '../../../shared/components/AppImage.vue'
 import { useCartStore } from '../stores/cart'
 import type { CartItem } from '../types/cart'
 
+const router = useRouter()
 const cartStore = useCartStore()
 
 onMounted(load)
@@ -46,7 +48,7 @@ function checkout() {
     ElMessage.warning('请先选择要结算的商品')
     return
   }
-  ElMessage.info('订单创建将在下一阶段开放')
+  router.push('/checkout')
 }
 </script>
 

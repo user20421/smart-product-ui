@@ -10,7 +10,7 @@ const http = axios.create({
 })
 
 function isMemberRequest(url?: string) {
-  return Boolean(url?.startsWith('/member') || url?.startsWith('/cart'))
+  return Boolean(url?.startsWith('/member') || url?.startsWith('/cart') || url?.startsWith('/orders'))
 }
 
 http.interceptors.request.use((config) => {

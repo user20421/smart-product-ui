@@ -25,6 +25,12 @@ const flowQuery = reactive({
   pageSize: 10,
 })
 const canManage = computed(() => auth.hasPermission('inventory:manage'))
+const operationMeta: Record<InventoryFlow['operationType'], { label: string; type: 'success' | 'warning' | 'primary' | 'info' }> = {
+  INBOUND: { label: '入库', type: 'success' },
+  OUTBOUND: { label: '出库', type: 'warning' },
+  RESERVE: { label: '预占', type: 'primary' },
+  RELEASE: { label: '释放', type: 'info' },
+}
 
 onMounted(async () => {
   try {
@@ -160,8 +166,8 @@ async function handleSaved() {
         <el-table-column prop="flowNo" label="流水号" min-width="180" />
         <el-table-column label="类型" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.operationType === 'INBOUND' ? 'success' : 'warning'">
-              {{ row.operationType === 'INBOUND' ? '入库' : '出库' }}
+            <el-tag :type="operationMeta[row.operationType as InventoryFlow['operationType']].type">
+              {{ operationMeta[row.operationType as InventoryFlow['operationType']].label }}
             </el-tag>
           </template>
         </el-table-column>

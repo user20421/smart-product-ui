@@ -88,6 +88,24 @@ const router = createRouter({
       meta: { title: '我的购物车', requiresMember: true },
     },
     {
+      path: '/checkout',
+      name: 'checkout',
+      component: () => import('../apps/member/pages/CheckoutPage.vue'),
+      meta: { title: '确认订单', requiresMember: true },
+    },
+    {
+      path: '/orders',
+      name: 'orders',
+      component: () => import('../apps/member/pages/OrdersPage.vue'),
+      meta: { title: '我的订单', requiresMember: true },
+    },
+    {
+      path: '/orders/:id',
+      name: 'order-detail',
+      component: () => import('../apps/member/pages/OrderDetailPage.vue'),
+      meta: { title: '订单详情', requiresMember: true },
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/storefront',
     },
