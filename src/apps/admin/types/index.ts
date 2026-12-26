@@ -24,6 +24,9 @@ export interface CategoryNode {
   path: string
   sort: number
   status: EnableStatus
+  createdAt: string
+  updatedAt: string
+  version: number
   children: CategoryNode[]
 }
 
@@ -31,7 +34,14 @@ export interface Brand {
   id: string
   name: string
   englishName: string
+  logoUrl: string | null
+  firstLetter: string
+  description: string | null
+  sort: number
   status: EnableStatus
+  createdAt: string
+  updatedAt: string
+  version: number
 }
 
 export interface Product {

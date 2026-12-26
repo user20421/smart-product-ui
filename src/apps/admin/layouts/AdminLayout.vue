@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowDown, Goods, House, Shop, SwitchButton, User } from '@element-plus/icons-vue'
+import { ArrowDown, Box, Collection, Folder, Goods, House, Shop, SwitchButton, User } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
@@ -41,6 +41,18 @@ async function handleCommand(command: string) {
         <el-menu-item index="/admin/products">
           <el-icon><Goods /></el-icon>
           <span>商品管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/categories">
+          <el-icon><Folder /></el-icon>
+          <span>分类管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/brands">
+          <el-icon><Collection /></el-icon>
+          <span>品牌管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/inventory">
+          <el-icon><Box /></el-icon>
+          <span>库存管理</span>
         </el-menu-item>
         <el-menu-item index="/storefront">
           <el-icon><Shop /></el-icon>

@@ -657,3 +657,301 @@ a {
     padding: 28px 22px;
   }
 }
+
+.storefront-page {
+  min-height: 100vh;
+  background: #f7f9fc;
+}
+
+.storefront-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+  padding: 0 max(28px, calc((100vw - 1280px) / 2));
+  border-bottom: 1px solid #e7ecf3;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.storefront-logo {
+  padding: 0;
+  border: none;
+  color: #24497f;
+  font-size: 20px;
+  font-weight: 750;
+  background: transparent;
+  cursor: pointer;
+}
+
+.storefront-header nav {
+  display: flex;
+  gap: 12px;
+}
+
+.storefront-header nav button {
+  padding: 8px 13px;
+  border: none;
+  border-radius: 8px;
+  color: #69778c;
+  background: transparent;
+  cursor: pointer;
+}
+
+.storefront-header nav button:hover {
+  color: #3478f6;
+  background: #edf4ff;
+}
+
+.storefront-hero {
+  padding: 64px 28px 58px;
+  text-align: center;
+  color: #fff;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(117, 182, 255, 0.3), transparent 34%),
+    linear-gradient(130deg, #172c53, #285b9d);
+}
+
+.storefront-hero > span {
+  color: #a6c7f7;
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+
+.storefront-hero h1 {
+  margin: 14px 0 12px;
+  font-size: 42px;
+  letter-spacing: -0.5px;
+}
+
+.storefront-hero p {
+  margin: 0;
+  color: #c1d4ed;
+  font-size: 15px;
+}
+
+.hero-search {
+  display: flex;
+  max-width: 700px;
+  margin: 34px auto 0;
+  padding: 7px;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 16px 38px rgba(7, 24, 53, 0.22);
+}
+
+.hero-search .el-input__wrapper {
+  box-shadow: none;
+}
+
+.hero-search .el-input__inner {
+  height: 42px;
+  color: #233b61;
+  font-size: 15px;
+}
+
+.hero-search .el-button {
+  height: 42px;
+  padding: 0 26px;
+  border-radius: 9px;
+}
+
+.storefront-main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.storefront-filter-card {
+  padding: 18px 20px 2px;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.storefront-result-header {
+  display: flex;
+  justify-content: space-between;
+  margin: 30px 0 18px;
+}
+
+.storefront-result-header h2 {
+  margin: 0 0 5px;
+  color: #233b61;
+  font-size: 23px;
+}
+
+.storefront-result-header p {
+  margin: 0;
+  color: #8a98ab;
+  font-size: 13px;
+}
+
+.storefront-product-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  min-height: 160px;
+}
+
+.storefront-product-grid > .el-empty {
+  grid-column: 1 / -1;
+}
+
+.storefront-product-card {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #e6ebf2;
+  border-radius: 14px;
+  text-align: left;
+  background: #fff;
+  box-shadow: 0 7px 22px rgba(35, 57, 94, 0.045);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.storefront-product-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(35, 57, 94, 0.12);
+}
+
+.storefront-product-card .app-image {
+  width: 100% !important;
+  height: 220px !important;
+  border: none;
+  border-radius: 0;
+}
+
+.storefront-product-body {
+  padding: 18px;
+}
+
+.product-tags {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.product-tags span {
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: #5a7fb3;
+  font-size: 10px;
+  background: #edf4fd;
+}
+
+.storefront-product-body h3 {
+  overflow: hidden;
+  margin: 0 0 8px;
+  color: #253d64;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storefront-product-body p {
+  overflow: hidden;
+  height: 20px;
+  margin: 0;
+  color: #94a0b1;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.product-card-footer strong {
+  color: #e45b55;
+  font-size: 18px;
+}
+
+.product-card-footer span {
+  color: #97a4b5;
+  font-size: 11px;
+}
+
+.storefront-detail-main {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 30px;
+}
+
+.detail-category {
+  color: #6185b5;
+  font-size: 12px;
+}
+
+.storefront-detail-main h2 {
+  margin: 12px 0 10px;
+  color: #243c63;
+  font-size: 25px;
+}
+
+.storefront-detail-main p {
+  color: #8290a5;
+  line-height: 1.8;
+}
+
+.detail-price {
+  display: block;
+  margin: 18px 0;
+  color: #e45b55;
+  font-size: 26px;
+}
+
+.detail-meta {
+  color: #98a4b5;
+  font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+  .storefront-product-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px) {
+  .storefront-product-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .storefront-detail-main {
+    grid-template-columns: 1fr;
+  }
+
+  .storefront-detail-main .app-image {
+    width: 100% !important;
+  }
+}
+
+@media (max-width: 540px) {
+  .storefront-product-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .storefront-header {
+    padding: 0 16px;
+  }
+
+  .storefront-header nav {
+    gap: 0;
+  }
+
+  .storefront-header nav button {
+    padding: 8px;
+    font-size: 12px;
+  }
+
+  .storefront-hero h1 {
+    font-size: 32px;
+  }
+
+  .storefront-main {
+    padding: 18px;
+  }
+}
