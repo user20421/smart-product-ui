@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../apps/admin/stores/auth'
+import { useMemberStore } from '../apps/member/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -10,6 +11,7 @@ const router = createRouter({
     },
     {
       path: '/storefront',
+      name: 'storefront',
       component: () => import('../../src/apps/storefront/pages/StorefrontHomePage.vue'),
       meta: { title: '商城首页' },
     },
@@ -62,6 +64,30 @@ const router = createRouter({
       ],
     },
     {
+      path: '/member/login',
+      name: 'member-login',
+      component: () => import('../apps/member/pages/MemberLoginPage.vue'),
+      meta: { title: '会员登录' },
+    },
+    {
+      path: '/member/register',
+      name: 'member-register',
+      component: () => import('../apps/member/pages/MemberRegisterPage.vue'),
+      meta: { title: '会员注册' },
+    },
+    {
+      path: '/member/center',
+      name: 'member-center',
+      component: () => import('../apps/member/pages/MemberCenterPage.vue'),
+      meta: { title: '会员中心', requiresMember: true },
+    },
+    {
+      path: '/cart',
+      name: 'cart',
+      component: () => import('../apps/member/pages/CartPage.vue'),
+      meta: { title: '我的购物车', requiresMember: true },
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/storefront',
     },
@@ -78,6 +104,16 @@ router.beforeEach((to) => {
   }
   if (to.name === 'admin-login' && auth.isLoggedIn) {
     return { name: 'admin-dashboard' }
+  }
+  const member = useMemberStore()
+  if (to.meta.requiresMember && !member.isLoggedIn) {
+    return {
+      name: 'member-login',
+      query: { redirect: to.fullPath },
+    }
+  }
+  if ((to.name === 'member-login' || to.name === 'member-register') && member.isLoggedIn) {
+    return { name: 'storefront' }
   }
   return true
 })

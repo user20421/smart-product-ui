@@ -955,3 +955,124 @@ a {
     padding: 18px;
   }
 }
+
+.member-page {
+  display: flex;
+  justify-content: center;
+  min-height: calc(100vh - 68px);
+  padding: 60px 24px;
+  background: #f4f7fb;
+}
+
+.member-auth-card {
+  width: 100%;
+  max-width: 460px;
+  height: fit-content;
+  padding: 34px;
+  border: 1px solid #e4eaf2;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 42px rgba(35, 57, 94, 0.08);
+}
+
+.member-register-card {
+  max-width: 520px;
+}
+
+.member-auth-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 26px;
+}
+
+.member-logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  font-weight: 750;
+  background: #3478f6;
+}
+
+.member-auth-header h1 {
+  margin: 0 0 5px;
+  color: #243c63;
+  font-size: 24px;
+}
+
+.member-auth-header p {
+  margin: 0;
+  color: #95a2b4;
+  font-size: 12px;
+}
+
+.member-submit {
+  width: 100%;
+  height: 42px;
+}
+
+.member-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.member-center-page,
+.cart-page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px;
+}
+
+.member-profile-card {
+  margin-bottom: 24px;
+}
+
+.member-profile-card h3 {
+  margin: 0 0 18px;
+  color: #263c61;
+}
+
+.cart-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+
+.cart-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  color: #7e8ca1;
+  font-size: 14px;
+}
+
+.cart-summary strong {
+  color: #263c61;
+}
+
+.cart-summary .cart-price {
+  color: #e45b55;
+  font-size: 20px;
+}
+
+@media (max-width: 720px) {
+  .member-center-page,
+  .cart-page {
+    padding: 18px 14px;
+  }
+
+  .member-auth-card {
+    padding: 26px 22px;
+  }
+
+  .cart-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+}

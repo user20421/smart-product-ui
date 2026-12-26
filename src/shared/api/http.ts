@@ -9,8 +9,13 @@ const http = axios.create({
   },
 })
 
+function isMemberRequest(url?: string) {
+  return Boolean(url?.startsWith('/member') || url?.startsWith('/cart'))
+}
+
 http.interceptors.request.use((config) => {
-  const token = localStorage.getItem('smart-product-token')
+  const tokenKey = isMemberRequest(config.url) ? 'smart-product-member-token' : 'smart-product-token'
+  const token = localStorage.getItem(tokenKey)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -27,10 +32,13 @@ http.interceptors.response.use(
   },
   (error: AxiosError<ApiResponse<unknown>>) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('smart-product-token')
-      localStorage.removeItem('smart-product-user')
-      if (window.location.pathname !== '/admin/login') {
-        window.location.assign('/admin/login')
+      const memberRequest = isMemberRequest(error.config?.url)
+      const prefix = memberRequest ? 'smart-product-member' : 'smart-product'
+      const loginPath = memberRequest ? '/member/login' : '/admin/login'
+      localStorage.removeItem(`${prefix}-token`)
+      localStorage.removeItem(`${prefix}-user`)
+      if (window.location.pathname !== loginPath) {
+        window.location.assign(loginPath)
       }
     }
     const message = error.response?.data?.message || error.message || '网络请求失败'

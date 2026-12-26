@@ -2,10 +2,17 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPublicBrandsApi, getPublicCategoryTreeApi, getStorefrontProductApi, searchProductsApi } from '../api/product'
+import { useRouter } from 'vue-router'
 import AppImage from '../../../shared/components/AppImage.vue'
+import StorefrontHeader from '../components/StorefrontHeader.vue'
+import { useMemberStore } from '../../member/stores/auth'
+import { useCartStore } from '../../member/stores/cart'
 import type { Brand, CategoryNode } from '../../admin/types'
-import type { StorefrontProduct } from '../types'
+import type { StorefrontProduct, StorefrontSku } from '../types'
 
+const router = useRouter()
+const member = useMemberStore()
+const cart = useCartStore()
 const loading = ref(false)
 const detailLoading = ref(false)
 const products = ref<StorefrontProduct[]>([])
@@ -80,6 +87,20 @@ function formatPrice(product: StorefrontProduct) {
     : `¥${product.minPrice.toFixed(2)} - ¥${product.maxPrice.toFixed(2)}`
 }
 
+async function addToCart(sku: StorefrontSku) {
+  if (!member.isLoggedIn) {
+    ElMessage.warning('请先登录会员账号')
+    await router.push({ path: '/member/login', query: { redirect: '/storefront' } })
+    return
+  }
+  try {
+    await cart.addItem(sku.id, 1)
+    ElMessage.success('已加入购物车')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加入购物车失败')
+  }
+}
+
 async function openDetail(product: StorefrontProduct) {
   detailVisible.value = true
   detailLoading.value = true
@@ -96,14 +117,7 @@ async function openDetail(product: StorefrontProduct) {
 
 <template>
   <div class="storefront-page">
-    <header class="storefront-header">
-      <button class="storefront-logo" @click="reset">Smart Product</button>
-      <nav>
-        <button @click="reset">首页</button>
-        <button @click="search">商品搜索</button>
-        <button @click="$router.push('/admin/login')">后台管理</button>
-      </nav>
-    </header>
+    <StorefrontHeader />
 
     <section class="storefront-hero">
       <span>SMART SHOPPING</span>
@@ -217,6 +231,11 @@ async function openDetail(product: StorefrontProduct) {
             </el-table-column>
             <el-table-column label="价格" width="110" align="right">
               <template #default="{ row }">¥{{ row.price.toFixed(2) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="130" align="center">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="addToCart(row)">加入购物车</el-button>
+              </template>
             </el-table-column>
           </el-table>
         </div>
