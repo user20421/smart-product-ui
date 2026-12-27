@@ -11,5 +11,5 @@ export interface AiChatResponse {
 }
 
 export function sendAiMessageApi(conversationId: string, message: string) {
-  return post<AiChatResponse>('/member/ai/chat', { conversationId, message }, { timeout: 45000 })
+  return post<AiChatResponse>('/member/ai/chat', { conversationId, message }, { timeout: 65000 })
 }
