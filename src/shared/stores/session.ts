@@ -2,6 +2,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { useAuthStore, ADMIN_TOKEN_KEY, ADMIN_USER_KEY } from '../../apps/admin/stores/auth'
 import { useMemberStore, MEMBER_TOKEN_KEY, MEMBER_USER_KEY } from '../../apps/member/stores/auth'
 import { IDENTITY_STORAGE_KEY, useIdentityStore, type ActiveRole } from './identity'
+import { clearAiConversationApi } from '../../apps/member/api/ai'
 
 let listening = false
 
@@ -68,6 +69,15 @@ export async function registerMember(data: {
 
 export async function logoutSession() {
   const identity = useIdentityStore()
-  await Promise.allSettled([useMemberStore().logout(), useAuthStore().logout()])
+  const member = useMemberStore()
+  const conversationId = member.user ? sessionStorage.getItem(`smart-product-ai-conversation:${member.user.id}`) : null
+  if (member.user && conversationId) {
+    sessionStorage.removeItem(`smart-product-ai-conversation:${member.user.id}`)
+    try {
+      await clearAiConversationApi(conversationId)
+    } catch {
+    }
+  }
+  await Promise.allSettled([member.logout(), useAuthStore().logout()])
   identity.setRole('guest')
 }

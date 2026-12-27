@@ -5,15 +5,20 @@ import { Close, Promotion } from '@element-plus/icons-vue'
 import { sendAiMessageApi } from '../api/ai'
 import { useMemberStore } from '../stores/auth'
 import { useAiStore } from '../stores/ai'
+import { orderAfterSaleStatusMeta, orderStatusMeta } from '../utils/order'
 import { useIdentityStore } from '../../../shared/stores/identity'
 import AppImage from '../../../shared/components/AppImage.vue'
 import type { StorefrontProduct } from '../../storefront/types'
+import type { AiOrderSummary } from '../api/ai'
 
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
   products?: StorefrontProduct[]
+  orders?: AiOrderSummary[]
+  truncated?: boolean
+  viewAllUrl?: string
 }
 
 const router = useRouter()
@@ -27,7 +32,12 @@ const messages = ref<ChatMessage[]>([])
 const messageList = ref<HTMLElement | null>(null)
 let activeRequest = 0
 
-watch(() => member.user?.id, resetConversation, { immediate: true })
+watch(() => member.user?.id, (memberId, previousId) => {
+  if (previousId && previousId !== memberId) {
+    sessionStorage.removeItem(conversationKey(previousId))
+  }
+  resetConversation()
+}, { immediate: true })
 watch(() => identity.role, role => {
   if (role !== 'member') ai.close()
 }, { immediate: true })
@@ -41,7 +51,7 @@ function resetConversation() {
   messages.value = [{
     id: crypto.randomUUID(),
     role: 'assistant',
-    content: '你好，我是商城 AI 助手。可以陪你闲聊，也可以帮你查询商品名称、编号和价格。',
+    content: '你好，我是商城 AI 助手。可以陪你闲聊，也可以帮你查询商品和订单信息。',
   }]
   if (!member.user) {
     conversationId.value = ''
@@ -52,8 +62,8 @@ function resetConversation() {
   sessionStorage.setItem(key, conversationId.value)
 }
 
-function conversationKey() {
-  return `smart-product-ai-conversation:${member.user?.id || ''}`
+function conversationKey(memberId = member.user?.id || '') {
+  return `smart-product-ai-conversation:${memberId}`
 }
 
 async function sendMessage(text = input.value) {
@@ -74,6 +84,9 @@ async function sendMessage(text = input.value) {
       role: 'assistant',
       content: response.answer,
       products: response.products,
+      orders: response.orders,
+      truncated: response.truncated,
+      viewAllUrl: response.viewAllUrl || undefined,
     })
   } catch {
     if (requestId === activeRequest && member.user?.id === memberId) {
@@ -96,6 +109,17 @@ async function scrollToBottom() {
 async function viewProduct(product: StorefrontProduct) {
   ai.close()
   await router.push({ path: '/storefront', query: { keyword: product.name } })
+}
+
+async function viewOrder(order: AiOrderSummary) {
+  ai.close()
+  await router.push(`/orders/${order.id}`)
+}
+
+async function viewAll(url?: string) {
+  if (!url) return
+  ai.close()
+  await router.push(url)
 }
 </script>
 
@@ -142,6 +166,33 @@ async function viewProduct(product: StorefrontProduct) {
                   </span>
                 </button>
               </div>
+              <div v-if="message.orders?.length" class="ai-chat-orders">
+                <button
+                  v-for="order in message.orders"
+                  :key="order.id"
+                  class="ai-chat-order"
+                  :aria-label="`查看订单：${order.orderNo}`"
+                  @click="viewOrder(order)"
+                >
+                  <span class="ai-chat-order-header">
+                    <strong>{{ order.orderNo }}</strong>
+                    <span class="ai-chat-order-status">{{ orderStatusMeta[order.status]?.label || order.status }}</span>
+                  </span>
+                  <span class="ai-chat-order-summary">{{ order.itemSummary }}</span>
+                  <span class="ai-chat-order-meta">
+                    ¥{{ order.totalAmount.toFixed(2) }} · 共 {{ order.totalQuantity }} 件 · {{ order.createdAt.slice(0, 16).replace('T', ' ') }}
+                  </span>
+                  <span class="ai-chat-order-meta">
+                    {{ order.trackingNo ? `${order.carrier || '已发货'} · ${order.trackingNo}` : '暂未发货' }}
+                    · {{ orderAfterSaleStatusMeta[order.afterSaleStatus]?.label || order.afterSaleStatus }}
+                  </span>
+                </button>
+              </div>
+              <button
+                v-if="message.truncated && message.viewAllUrl"
+                class="ai-chat-view-all"
+                @click="viewAll(message.viewAllUrl)"
+              >查看完整信息</button>
             </div>
           </div>
           <div v-if="sending" class="ai-chat-message is-assistant">
@@ -153,6 +204,7 @@ async function viewProduct(product: StorefrontProduct) {
         <div v-if="messages.length === 1 && !sending" class="ai-chat-suggestions">
           <button @click="sendMessage('我是谁')">我是谁</button>
           <button @click="sendMessage('华为 Mate 80 多少钱')">查询商品价格</button>
+          <button @click="sendMessage('查询最近3个订单')">最近3个订单</button>
           <button @click="sendMessage('今天心情不错')">随便聊聊</button>
         </div>
 

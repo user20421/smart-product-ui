@@ -65,4 +65,9 @@ export async function put<T>(url: string, data?: unknown): Promise<T> {
   return response.data.data
 }
 
+export async function del<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+  const response = await http.delete<ApiResponse<T>>(url, config)
+  return response.data.data
+}
+
 export default http

@@ -1467,6 +1467,80 @@ a {
   font-size: 10px;
 }
 
+.ai-chat-orders {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ai-chat-order {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e1e8f3;
+  border-radius: 10px;
+  text-align: left;
+  background: #fff;
+  cursor: pointer;
+}
+
+.ai-chat-order:hover {
+  border-color: #8ab3f9;
+  background: #f5f9ff;
+}
+
+.ai-chat-order-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-chat-order-header strong {
+  overflow: hidden;
+  color: #2b4167;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-order-status {
+  flex: 0 0 auto;
+  color: #3478f6;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ai-chat-order-summary {
+  overflow: hidden;
+  color: #64748b;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat-order-meta {
+  color: #8b99ae;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.ai-chat-view-all {
+  margin-top: 8px;
+  padding: 7px 12px;
+  border: 1px solid #cbdcff;
+  border-radius: 8px;
+  color: #3478f6;
+  font-size: 12px;
+  background: #f3f7ff;
+  cursor: pointer;
+}
+
+.ai-chat-view-all:hover {
+  background: #e5efff;
+}
+
 @media (max-width: 540px) {
   .ai-chat-widget {
     right: 16px;
