@@ -31,6 +31,11 @@ const operationMeta: Record<InventoryFlow['operationType'], { label: string; typ
   RESERVE: { label: '预占', type: 'primary' },
   RELEASE: { label: '释放', type: 'info' },
   DEDUCT: { label: '扣减', type: 'warning' },
+  RESTOCK: { label: '售后回补', type: 'success' },
+}
+
+function getOperationMeta(type: InventoryFlow['operationType']) {
+  return operationMeta[type] || { label: type, type: 'info' as const }
 }
 
 onMounted(async () => {
@@ -167,8 +172,8 @@ async function handleSaved() {
         <el-table-column prop="flowNo" label="流水号" min-width="180" />
         <el-table-column label="类型" width="90" align="center">
           <template #default="{ row }">
-            <el-tag :type="operationMeta[row.operationType as InventoryFlow['operationType']].type">
-              {{ operationMeta[row.operationType as InventoryFlow['operationType']].label }}
+            <el-tag :type="getOperationMeta(row.operationType as InventoryFlow['operationType']).type">
+              {{ getOperationMeta(row.operationType as InventoryFlow['operationType']).label }}
             </el-tag>
           </template>
         </el-table-column>

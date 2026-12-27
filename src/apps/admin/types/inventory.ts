@@ -24,7 +24,7 @@ export interface InventoryFlow {
   warehouseId: string
   skuId: string
   bizType: string
-  operationType: 'INBOUND' | 'OUTBOUND' | 'RESERVE' | 'RELEASE' | 'DEDUCT'
+  operationType: 'INBOUND' | 'OUTBOUND' | 'RESERVE' | 'RELEASE' | 'DEDUCT' | 'RESTOCK'
   changeQty: number
   beforeQty: number
   afterQty: number
