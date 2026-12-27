@@ -9,7 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const pageTitle = computed(() => route.meta.title || '商品管理后台')
-const roleName = computed(() => auth.user?.roles.includes('ROLE_ADMIN') ? '系统管理员' : '只读用户')
+const roleName = computed(() => '系统管理员')
 
 async function handleCommand(command: string) {
   if (command === 'logout') {
@@ -53,6 +53,14 @@ async function handleCommand(command: string) {
         <el-menu-item index="/admin/inventory">
           <el-icon><Box /></el-icon>
           <span>库存管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/orders">
+          <el-icon><Goods /></el-icon>
+          <span>订单管理</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/after-sales">
+          <el-icon><Collection /></el-icon>
+          <span>售后审核</span>
         </el-menu-item>
         <el-menu-item index="/storefront">
           <el-icon><Shop /></el-icon>

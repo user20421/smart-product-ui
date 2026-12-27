@@ -61,6 +61,18 @@ const router = createRouter({
           component: () => import('../apps/admin/pages/InventoryPage.vue'),
           meta: { title: '库存管理', requiresAuth: true },
         },
+        {
+          path: 'orders',
+          name: 'admin-orders',
+          component: () => import('../apps/admin/pages/OrdersPage.vue'),
+          meta: { title: '订单管理', requiresAuth: true },
+        },
+        {
+          path: 'after-sales',
+          name: 'admin-after-sales',
+          component: () => import('../apps/admin/pages/AfterSalesPage.vue'),
+          meta: { title: '售后审核', requiresAuth: true },
+        },
       ],
     },
     {

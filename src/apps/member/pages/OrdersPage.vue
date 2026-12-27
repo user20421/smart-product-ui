@@ -3,10 +3,10 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
-import { cancelOrderApi, getOrdersApi, payOrderApi } from '../api/order'
-import { orderStatusMeta } from '../utils/order'
+import { cancelOrderApi, confirmOrderApi, getOrdersApi, payOrderApi } from '../api/order'
+import { orderAfterSaleStatusMeta, orderStatusMeta } from '../utils/order'
 import { formatDateTime } from '../../admin/utils/product'
-import type { Order, OrderStatus } from '../types/order'
+import type { Order, OrderAfterSaleStatus, OrderStatus } from '../types/order'
 
 const router = useRouter()
 const orders = ref<Order[]>([])
@@ -49,6 +49,21 @@ async function pay(order: Order) {
   }
 }
 
+async function confirmReceipt(order: Order) {
+  try {
+    await ElMessageBox.confirm(`确认已收到订单“${order.orderNo}”的商品吗？`, '确认收货', {
+      type: 'info', confirmButtonText: '确认收货', cancelButtonText: '取消',
+    })
+    await confirmOrderApi(order.id)
+    ElMessage.success('已确认收货')
+    await load()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') {
+      ElMessage.error(error instanceof Error ? error.message : '确认收货失败')
+    }
+  }
+}
+
 async function cancel(order: Order) {
   try {
     await ElMessageBox.confirm(`确定取消订单“${order.orderNo}”吗？库存将自动释放。`, '取消订单', {
@@ -84,6 +99,8 @@ async function cancel(order: Order) {
               <el-option label="待支付" value="PENDING_PAYMENT" />
               <el-option label="支付中" value="PAYING" />
               <el-option label="已支付" value="PAID" />
+              <el-option label="已发货" value="SHIPPED" />
+              <el-option label="已完成" value="COMPLETED" />
               <el-option label="取消中" value="CANCELLING" />
               <el-option label="已取消" value="CANCELLED" />
             </el-select>
@@ -107,9 +124,14 @@ async function cancel(order: Order) {
           </el-table-column>
           <el-table-column label="状态" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="orderStatusMeta[row.status as OrderStatus].type">
-                {{ orderStatusMeta[row.status as OrderStatus].label }}
-              </el-tag>
+              <div>
+                <el-tag :type="orderStatusMeta[row.status as OrderStatus].type">
+                  {{ orderStatusMeta[row.status as OrderStatus].label }}
+                </el-tag>
+              </div>
+              <small v-if="row.afterSaleStatus !== 'NONE'" class="form-tip">
+                {{ orderAfterSaleStatusMeta[row.afterSaleStatus as OrderAfterSaleStatus].label }}
+              </small>
             </template>
           </el-table-column>
           <el-table-column label="创建时间" width="170">
@@ -121,6 +143,7 @@ async function cancel(order: Order) {
               <el-button v-if="row.status === 'PENDING_PAYMENT' || row.status === 'PAYING'" link type="success" @click="pay(row)">
                 {{ row.status === 'PAYING' ? '继续支付' : '支付' }}
               </el-button>
+              <el-button v-if="row.status === 'SHIPPED'" link type="success" @click="confirmReceipt(row)">确认收货</el-button>
               <el-button v-if="row.status === 'PENDING_PAYMENT'" link type="danger" @click="cancel(row)">取消</el-button>
             </template>
           </el-table-column>
