@@ -20,14 +20,9 @@ const rules: FormRules = {
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 }
 
-function fillAccount(type: 'admin' | 'viewer') {
-  if (type === 'admin') {
-    form.username = 'admin'
-    form.password = 'Admin@123456'
-  } else {
-    form.username = 'viewer'
-    form.password = 'Viewer@123456'
-  }
+function fillAdminAccount() {
+  form.username = 'admin'
+  form.password = 'Admin@123456'
   errorMessage.value = ''
 }
 
@@ -99,8 +94,7 @@ async function submit() {
         <div class="demo-accounts">
           <span>本地体验账号</span>
           <div class="demo-account-buttons">
-            <el-button text @click="fillAccount('admin')">管理员</el-button>
-            <el-button text @click="fillAccount('viewer')">只读用户</el-button>
+            <el-button text @click="fillAdminAccount">管理员</el-button>
           </div>
         </div>
 

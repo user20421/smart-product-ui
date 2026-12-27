@@ -68,6 +68,13 @@ async function mockMemberSession(page: Page) {
   })
 }
 
+test('管理员登录页只保留管理员快捷账号', async ({ page }) => {
+  await page.goto('/admin/login')
+
+  await expect(page.getByRole('button', { name: '管理员', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '只读用户', exact: true })).toHaveCount(0)
+})
+
 test('管理员可以一键发货并查看运单信息', async ({ page }) => {
   await mockAdminSession(page)
   let order = makeOrder('PAID')
