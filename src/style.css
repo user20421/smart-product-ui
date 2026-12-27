@@ -1541,6 +1541,85 @@ a {
   background: #e5efff;
 }
 
+.ai-action-card {
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid #cbdcff;
+  border-radius: 12px;
+  background: #f5f8ff;
+}
+
+.ai-action-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ai-action-header strong {
+  color: #244b8a;
+  font-size: 14px;
+}
+
+.ai-action-status {
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #52647e;
+  font-size: 10px;
+  background: #e5efff;
+}
+
+.ai-action-status[data-status="SUCCEEDED"] {
+  color: #16805b;
+  background: #dcf5e9;
+}
+
+.ai-action-status[data-status="FAILED"],
+.ai-action-status[data-status="EXPIRED"] {
+  color: #a04b52;
+  background: #fae7e8;
+}
+
+.ai-action-product {
+  margin: 12px 0 4px;
+  color: #2b4167;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-action-sku {
+  margin: 0;
+  color: #6b7d96;
+  font-size: 12px;
+}
+
+.ai-action-meta {
+  margin-top: 10px;
+  color: #596d88;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ai-action-card small {
+  display: block;
+  margin-top: 10px;
+  color: #9a7c48;
+  font-size: 10px;
+}
+
+.ai-action-result {
+  margin: 10px 0 0;
+  color: #536b88;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.ai-action-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
 @media (max-width: 540px) {
   .ai-chat-widget {
     right: 16px;

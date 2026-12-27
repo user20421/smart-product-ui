@@ -2,14 +2,15 @@
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Close, Promotion } from '@element-plus/icons-vue'
-import { sendAiMessageApi } from '../api/ai'
+import { cancelAiActionApi, confirmAiActionApi, sendAiMessageApi } from '../api/ai'
 import { useMemberStore } from '../stores/auth'
+import { useCartStore } from '../stores/cart'
 import { useAiStore } from '../stores/ai'
 import { orderAfterSaleStatusMeta, orderStatusMeta } from '../utils/order'
 import { useIdentityStore } from '../../../shared/stores/identity'
 import AppImage from '../../../shared/components/AppImage.vue'
 import type { StorefrontProduct } from '../../storefront/types'
-import type { AiOrderSummary } from '../api/ai'
+import type { AiCartAction, AiOrderSummary } from '../api/ai'
 
 interface ChatMessage {
   id: string
@@ -19,18 +20,22 @@ interface ChatMessage {
   orders?: AiOrderSummary[]
   truncated?: boolean
   viewAllUrl?: string
+  action?: AiCartAction
 }
 
 const router = useRouter()
 const member = useMemberStore()
 const identity = useIdentityStore()
 const ai = useAiStore()
+const cart = useCartStore()
 const input = ref('')
 const sending = ref(false)
+const actionBusy = ref(false)
 const conversationId = ref('')
 const messages = ref<ChatMessage[]>([])
 const messageList = ref<HTMLElement | null>(null)
 let activeRequest = 0
+let activeActionRequest = 0
 
 watch(() => member.user?.id, (memberId, previousId) => {
   if (previousId && previousId !== memberId) {
@@ -45,6 +50,8 @@ watch(() => [ai.isOpen, messages.value.length, sending.value], scrollToBottom)
 
 function resetConversation() {
   activeRequest += 1
+  activeActionRequest += 1
+  actionBusy.value = false
   sending.value = false
   input.value = ''
   ai.close()
@@ -87,6 +94,7 @@ async function sendMessage(text = input.value) {
       orders: response.orders,
       truncated: response.truncated,
       viewAllUrl: response.viewAllUrl || undefined,
+      action: response.action || undefined,
     })
   } catch {
     if (requestId === activeRequest && member.user?.id === memberId) {
@@ -120,6 +128,64 @@ async function viewAll(url?: string) {
   if (!url) return
   ai.close()
   await router.push(url)
+}
+
+function isActionPending(action?: AiCartAction) {
+  return Boolean(action && action.status === 'PENDING' && new Date(action.expiresAt).getTime() > Date.now())
+}
+
+function actionStatusText(action?: AiCartAction) {
+  if (!action) return ''
+  if (action.status === 'PENDING' && !isActionPending(action)) return '已过期'
+  return {
+    PENDING: '待确认',
+    EXECUTING: '执行中',
+    SUCCEEDED: '已完成',
+    FAILED: '执行失败',
+    CANCELLED: '已取消',
+    EXPIRED: '已过期',
+  }[action.status]
+}
+
+function actionTime(value: string) {
+  return new Date(value).toLocaleString('zh-CN', { hour12: false })
+}
+
+function confirmAction(action?: AiCartAction) {
+  if (action) void resolveAction(action, 'confirm')
+}
+
+function cancelAction(action?: AiCartAction) {
+  if (action) void resolveAction(action, 'cancel')
+}
+
+async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
+  if (actionBusy.value || !isActionPending(action) || !member.user) return
+  const memberId = member.user.id
+  const requestId = ++activeActionRequest
+  actionBusy.value = true
+  try {
+    const response = type === 'confirm'
+      ? await confirmAiActionApi(action.actionId, conversationId.value)
+      : await cancelAiActionApi(action.actionId, conversationId.value)
+    if (requestId !== activeActionRequest || member.user?.id !== memberId) return
+    const message = messages.value.find(item => item.action?.actionId === action.actionId)
+    if (message) message.action = response
+    messages.value.push({ id: crypto.randomUUID(), role: 'assistant', content: response.message })
+    if (type === 'confirm' && response.status === 'SUCCEEDED') {
+      void cart.load().catch(() => undefined)
+    }
+  } catch {
+    if (requestId === activeActionRequest && member.user?.id === memberId) {
+      messages.value.push({
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: type === 'confirm' ? '加购结果暂时无法确认，请稍后重试。' : '操作暂时无法完成，请稍后重试。',
+      })
+    }
+  } finally {
+    if (requestId === activeActionRequest) actionBusy.value = false
+  }
 }
 </script>
 
@@ -193,6 +259,23 @@ async function viewAll(url?: string) {
                 class="ai-chat-view-all"
                 @click="viewAll(message.viewAllUrl)"
               >查看完整信息</button>
+              <div v-if="message.action" class="ai-action-card">
+                <div class="ai-action-header">
+                  <strong>加购确认</strong>
+                  <span class="ai-action-status" :data-status="message.action.status">{{ actionStatusText(message.action) }}</span>
+                </div>
+                <p class="ai-action-product">{{ message.action.productName }}</p>
+                <p class="ai-action-sku">{{ message.action.skuName }}</p>
+                <div class="ai-action-meta">
+                  数量 {{ message.action.quantity }} 件 · 单价 ¥{{ message.action.unitPrice.toFixed(2) }} · 合计 ¥{{ message.action.totalPrice.toFixed(2) }}
+                </div>
+                <small v-if="isActionPending(message.action)">请在 {{ actionTime(message.action.expiresAt) }} 前确认</small>
+                <p v-else class="ai-action-result">{{ message.action.message }}</p>
+                <div v-if="isActionPending(message.action)" class="ai-action-buttons">
+                  <el-button type="primary" size="small" :loading="actionBusy" @click="confirmAction(message.action)">确认执行</el-button>
+                  <el-button size="small" :disabled="actionBusy" @click="cancelAction(message.action)">取消操作</el-button>
+                </div>
+              </div>
             </div>
           </div>
           <div v-if="sending" class="ai-chat-message is-assistant">
