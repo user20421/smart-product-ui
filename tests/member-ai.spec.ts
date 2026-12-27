@@ -1,0 +1,127 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+const memberProfile = {
+  id: '1001',
+  username: 'deploy_user',
+  phone: '13900000000',
+  nickname: '部署练习用户',
+  status: 'ENABLED',
+  version: 0,
+}
+
+const product = {
+  id: '10000',
+  spuNo: 'SPU20260001',
+  name: '华为 Mate 80',
+  subTitle: '旗舰智能手机',
+  mainImage: null,
+  categoryId: '1110',
+  categoryName: '智能手机',
+  categoryPath: ['1000', '1100', '1110'],
+  brandId: '200',
+  brandName: '华为',
+  minPrice: 4999,
+  maxPrice: 5499,
+  updatedAt: '2026-12-27T10:00:00',
+  skus: [],
+}
+
+function success(data: unknown) {
+  return { code: 'SUCCESS', message: 'success', data }
+}
+
+function json(route: Route, data: unknown, status = 200) {
+  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(success(data)) })
+}
+
+async function mockStorefront(page: Page) {
+  await page.route('**/api/open/categories/tree', route => json(route, []))
+  await page.route('**/api/open/brands', route => json(route, []))
+  await page.route('**/api/open/promotions/current', route => json(route, {
+    startAt: '2026-12-27T10:00:00',
+    endAt: new Date(Date.now() + 1800000).toISOString().slice(0, 19),
+    products: [],
+  }))
+  await page.route('**/api/open/products/search?*', route => json(route, {
+    records: [product], total: 1, pageNum: 1, pageSize: 8, pages: 1,
+  }))
+}
+
+async function loginAsMember(page: Page) {
+  await page.addInitScript(profile => {
+    localStorage.setItem('smart-product-active-role', 'member')
+    localStorage.setItem('smart-product-member-token', 'test-member-token')
+    localStorage.setItem('smart-product-member-user', JSON.stringify(profile))
+  }, memberProfile)
+}
+
+test('会员可以询问身份并查询和打开商品', async ({ page }) => {
+  const requests: { message: string; conversationId: string }[] = []
+  await loginAsMember(page)
+  await mockStorefront(page)
+  await page.route('**/api/member/ai/chat', async route => {
+    expect(route.request().headers().authorization).toBe('Bearer test-member-token')
+    const request = route.request().postDataJSON() as { message: string; conversationId: string }
+    requests.push(request)
+    if (request.message === '我是谁') {
+      await json(route, { conversationId: 'member-conversation', intent: 'MEMBER_PROFILE', answer: '你是 deploy_user。', products: [] })
+      return
+    }
+    await json(route, {
+      conversationId: 'member-conversation',
+      intent: 'PRODUCT_DETAIL',
+      answer: '华为 Mate 80 的价格为 ¥4999.00 - ¥5499.00。',
+      products: [product],
+    })
+  })
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '我是谁', exact: true }).click()
+  await expect(dialog.getByText('你是 deploy_user。', { exact: true })).toBeVisible()
+
+  await dialog.getByRole('textbox', { name: 'AI 对话内容' }).fill('帮我查一下华为 Mate 80 多少钱')
+  await dialog.getByRole('button', { name: '发送', exact: true }).click()
+  await expect(dialog.getByText('华为 Mate 80 的价格为 ¥4999.00 - ¥5499.00。', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '查看商品：华为 Mate 80' })).toBeVisible()
+  expect(requests.map(request => request.conversationId)).toHaveLength(2)
+  expect(requests[1].conversationId).toBe('member-conversation')
+  expect(await page.evaluate(() => sessionStorage.getItem('smart-product-ai-conversation:1001'))).toBe('member-conversation')
+
+  await dialog.getByRole('button', { name: '查看商品：华为 Mate 80' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page).toHaveURL(/\/storefront\?keyword=/)
+  await expect(page.getByPlaceholder('搜索商品名称或编号')).toHaveValue('华为 Mate 80')
+  await expect(page.locator('.storefront-product-card')).toHaveCount(1)
+})
+
+for (const role of ['guest', 'admin'] as const) {
+  test(`${role === 'guest' ? '游客' : '管理员'}看不到会员 AI 入口`, async ({ page }) => {
+    await page.addInitScript(activeRole => {
+      localStorage.setItem('smart-product-active-role', activeRole)
+    }, role)
+    await mockStorefront(page)
+    await page.goto('/storefront')
+    await expect(page.getByRole('button', { name: 'AI 助手', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '打开 AI 助手' })).toHaveCount(0)
+    await expect(page.getByRole('dialog', { name: '会员 AI 助手' })).toHaveCount(0)
+  })
+}
+
+test('AI 请求失败时显示兜底消息并允许重试', async ({ page }) => {
+  await loginAsMember(page)
+  await mockStorefront(page)
+  await page.route('**/api/member/ai/chat', route => route.fulfill({
+    status: 503,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'AI_UNAVAILABLE', message: '服务暂不可用', data: null }),
+  }))
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: '打开 AI 助手' }).click()
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await dialog.getByRole('button', { name: '随便聊聊', exact: true }).click()
+  await expect(dialog.getByText('暂时无法完成这次对话，请稍后重试。你也可以到商城首页直接搜索商品。', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('textbox', { name: 'AI 对话内容' })).toBeEnabled()
+  await expect(dialog.getByRole('button', { name: '发送', exact: true })).toBeDisabled()
+})

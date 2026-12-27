@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getPublicBrandsApi, getPublicCategoryTreeApi, getStorefrontProductApi, searchProductsApi } from '../api/product'
 import { getCurrentPromotionApi } from '../api/promotion'
@@ -12,6 +13,7 @@ import type { Brand, CategoryNode } from '../../admin/types'
 import type { StorefrontProduct, StorefrontSku } from '../types'
 import type { PromotionProduct, PromotionWindow } from '../types/promotion'
 
+const route = useRoute()
 const member = useMemberStore()
 const cart = useCartStore()
 const identity = useIdentityStore()
@@ -44,6 +46,7 @@ const query = reactive({
 })
 
 onMounted(async () => {
+  query.keyword = typeof route.query.keyword === 'string' ? route.query.keyword : ''
   try {
     const [categoryData, brandData] = await Promise.all([getPublicCategoryTreeApi(), getPublicBrandsApi()])
     categories.value = categoryData
@@ -55,6 +58,16 @@ onMounted(async () => {
 })
 
 onUnmounted(stopCountdown)
+
+watch(() => route.query.keyword, keyword => {
+  query.keyword = typeof keyword === 'string' ? keyword : ''
+  query.categoryId = undefined
+  query.brandId = undefined
+  query.minPrice = undefined
+  query.maxPrice = undefined
+  query.pageNum = 1
+  void loadProducts()
+})
 
 async function loadPromotion() {
   try {

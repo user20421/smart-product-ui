@@ -3,9 +3,11 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useIdentityStore } from '../../../shared/stores/identity'
 import { logoutSession } from '../../../shared/stores/session'
+import { useAiStore } from '../../member/stores/ai'
 
 const router = useRouter()
 const identity = useIdentityStore()
+const ai = useAiStore()
 
 async function logout() {
   await logoutSession()
@@ -20,6 +22,7 @@ async function logout() {
     <nav>
       <button @click="router.push('/storefront')">首页</button>
       <template v-if="identity.role === 'member'">
+        <button @click="ai.open">AI 助手</button>
         <button @click="router.push('/cart')">购物车</button>
         <button @click="router.push('/orders')">我的订单</button>
         <button @click="router.push('/member/center')">会员中心</button>
