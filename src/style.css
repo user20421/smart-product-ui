@@ -1210,3 +1210,13 @@ a {
     gap: 18px;
   }
 }
+
+.login-role-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.login-role-actions .el-button:first-child {
+  min-width: 110px;
+}

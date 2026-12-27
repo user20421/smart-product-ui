@@ -3,8 +3,10 @@ import { defineStore } from 'pinia'
 import { getCurrentMemberApi, memberLoginApi, memberLogoutApi, memberRegisterApi, updateMemberProfileApi } from '../api/auth'
 import type { MemberProfile } from '../types'
 
-const TOKEN_KEY = 'smart-product-member-token'
-const USER_KEY = 'smart-product-member-user'
+export const MEMBER_TOKEN_KEY = 'smart-product-member-token'
+export const MEMBER_USER_KEY = 'smart-product-member-user'
+const TOKEN_KEY = MEMBER_TOKEN_KEY
+const USER_KEY = MEMBER_USER_KEY
 
 function readUser(): MemberProfile | null {
   const value = localStorage.getItem(USER_KEY)
@@ -22,6 +24,11 @@ export const useMemberStore = defineStore('member-auth', () => {
   const user = ref<MemberProfile | null>(readUser())
   const loading = ref(false)
   const isLoggedIn = computed(() => Boolean(token.value && user.value))
+
+  function syncFromStorage() {
+    token.value = localStorage.getItem(TOKEN_KEY) || ''
+    user.value = readUser()
+  }
 
   function saveSession(accessToken: string, profile: MemberProfile) {
     token.value = accessToken
@@ -80,5 +87,5 @@ export const useMemberStore = defineStore('member-auth', () => {
     clearSession()
   }
 
-  return { token, user, loading, isLoggedIn, login, register, logout, refreshUser, updateNickname, clearSession }
+  return { token, user, loading, isLoggedIn, login, register, logout, refreshUser, updateNickname, clearSession, syncFromStorage }
 })

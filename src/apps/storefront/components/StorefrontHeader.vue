@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useMemberStore } from '../../member/stores/auth'
+import { useIdentityStore } from '../../../shared/stores/identity'
+import { logoutSession } from '../../../shared/stores/session'
 
 const router = useRouter()
-const member = useMemberStore()
+const identity = useIdentityStore()
 
 async function logout() {
-  await member.logout()
-  ElMessage.success('已退出会员账号')
-  await router.push('/storefront')
+  await logoutSession()
+  ElMessage.success('已退出登录')
+  await router.push('/login')
 }
 </script>
 
@@ -18,12 +19,14 @@ async function logout() {
     <button class="storefront-logo" @click="router.push('/storefront')">Smart Product</button>
     <nav>
       <button @click="router.push('/storefront')">首页</button>
-      <button @click="router.push('/cart')">购物车</button>
-      <button v-if="member.isLoggedIn" @click="router.push('/orders')">我的订单</button>
-      <button v-if="member.isLoggedIn" @click="router.push('/member/center')">会员中心</button>
-      <button v-else @click="router.push('/member/login')">登录 / 注册</button>
-      <button @click="router.push('/admin/login')">后台管理</button>
-      <button v-if="member.isLoggedIn" @click="logout">退出</button>
+      <template v-if="identity.role === 'member'">
+        <button @click="router.push('/cart')">购物车</button>
+        <button @click="router.push('/orders')">我的订单</button>
+        <button @click="router.push('/member/center')">会员中心</button>
+      </template>
+      <button v-if="identity.role === 'admin'" @click="router.push('/admin')">后台管理</button>
+      <button v-if="identity.role === 'guest'" @click="router.push('/login')">登录 / 注册</button>
+      <button v-else @click="logout">退出登录</button>
     </nav>
   </header>
 </template>

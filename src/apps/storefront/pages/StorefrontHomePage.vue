@@ -3,18 +3,19 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPublicBrandsApi, getPublicCategoryTreeApi, getStorefrontProductApi, searchProductsApi } from '../api/product'
 import { getCurrentPromotionApi } from '../api/promotion'
-import { useRouter } from 'vue-router'
 import AppImage from '../../../shared/components/AppImage.vue'
 import StorefrontHeader from '../components/StorefrontHeader.vue'
 import { useMemberStore } from '../../member/stores/auth'
 import { useCartStore } from '../../member/stores/cart'
+import { useIdentityStore } from '../../../shared/stores/identity'
 import type { Brand, CategoryNode } from '../../admin/types'
 import type { StorefrontProduct, StorefrontSku } from '../types'
 import type { PromotionProduct, PromotionWindow } from '../types/promotion'
 
-const router = useRouter()
 const member = useMemberStore()
 const cart = useCartStore()
+const identity = useIdentityStore()
+const canPurchase = computed(() => identity.role === 'member' && member.isLoggedIn)
 const loading = ref(false)
 const detailLoading = ref(false)
 const products = ref<StorefrontProduct[]>([])
@@ -171,11 +172,7 @@ function effectiveSkuPrice(sku: StorefrontSku) {
 }
 
 async function addToCart(sku: StorefrontSku) {
-  if (!member.isLoggedIn) {
-    ElMessage.warning('请先登录会员账号')
-    await router.push({ path: '/member/login', query: { redirect: '/storefront' } })
-    return
-  }
+  if (!canPurchase.value) return
   try {
     await cart.addItem(sku.id, 1)
     ElMessage.success('已加入购物车')
@@ -363,7 +360,7 @@ async function openDetail(product: { id: string }) {
             </el-table-column>
             <el-table-column label="操作" width="130" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" @click="addToCart(row)">加入购物车</el-button>
+                <el-button link type="primary" :disabled="!canPurchase" @click="addToCart(row)">加入购物车</el-button>
               </template>
             </el-table-column>
           </el-table>

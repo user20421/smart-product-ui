@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
 import { useMemberStore } from '../stores/auth'
+import { registerMember } from '../../../shared/stores/session'
 
 const router = useRouter()
 const member = useMemberStore()
@@ -27,7 +28,7 @@ async function submit() {
     return
   }
   try {
-    await member.register({
+    await registerMember({
       username: form.username.trim(),
       phone: form.phone.trim(),
       nickname: form.nickname.trim(),
@@ -64,7 +65,7 @@ async function submit() {
           <el-button type="primary" class="member-submit" :loading="member.loading" @click="submit">注册并登录</el-button>
         </el-form>
         <div class="member-links">
-          <el-button text @click="router.push('/member/login')">已有账号，去登录</el-button>
+          <el-button text @click="router.push({ path: '/login', query: { role: 'member' } })">已有账号，去登录</el-button>
           <el-button text @click="router.push('/storefront')">继续浏览商品</el-button>
         </div>
       </section>

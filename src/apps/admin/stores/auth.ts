@@ -3,8 +3,10 @@ import { defineStore } from 'pinia'
 import { getCurrentUserApi, loginApi, logoutApi } from '../api/auth'
 import type { UserProfile } from '../types'
 
-const TOKEN_KEY = 'smart-product-token'
-const USER_KEY = 'smart-product-user'
+export const ADMIN_TOKEN_KEY = 'smart-product-token'
+export const ADMIN_USER_KEY = 'smart-product-user'
+const TOKEN_KEY = ADMIN_TOKEN_KEY
+const USER_KEY = ADMIN_USER_KEY
 
 function readUser(): UserProfile | null {
   const value = localStorage.getItem(USER_KEY)
@@ -28,6 +30,11 @@ export const useAuthStore = defineStore('admin-auth', () => {
   function hasPermission(permission: string) {
     const permissions = user.value?.permissions || []
     return permissions.includes('*') || permissions.includes(permission)
+  }
+
+  function syncFromStorage() {
+    token.value = localStorage.getItem(TOKEN_KEY) || ''
+    user.value = readUser()
   }
 
   function saveSession(accessToken: string, profile: UserProfile) {
@@ -83,5 +90,6 @@ export const useAuthStore = defineStore('admin-auth', () => {
     logout,
     refreshUser,
     clearSession,
+    syncFromStorage,
   }
 })

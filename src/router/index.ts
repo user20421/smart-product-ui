@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '../apps/admin/stores/auth'
-import { useMemberStore } from '../apps/member/stores/auth'
+import { useIdentityStore } from '../shared/stores/identity'
+import { hasSession, initializeSession } from '../shared/stores/session'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -21,10 +21,14 @@ const router = createRouter({
       meta: { title: '商家工作台' },
     },
     {
+      path: '/login',
+      name: 'login',
+      component: () => import('../apps/auth/pages/LoginPage.vue'),
+      meta: { title: '统一登录' },
+    },
+    {
       path: '/admin/login',
-      name: 'admin-login',
-      component: () => import('../apps/admin/pages/AdminLoginPage.vue'),
-      meta: { title: '管理员登录' },
+      redirect: to => ({ path: '/login', query: { ...to.query, role: 'admin' } }),
     },
     {
       path: '/admin',
@@ -77,9 +81,7 @@ const router = createRouter({
     },
     {
       path: '/member/login',
-      name: 'member-login',
-      component: () => import('../apps/member/pages/MemberLoginPage.vue'),
-      meta: { title: '会员登录' },
+      redirect: to => ({ path: '/login', query: { ...to.query, role: 'member' } }),
     },
     {
       path: '/member/register',
@@ -125,24 +127,25 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
-  const auth = useAuthStore()
-  if (to.meta.requiresAuth && !auth.isLoggedIn) {
+  initializeSession(to)
+  const identity = useIdentityStore()
+
+  if (to.name === 'login' && identity.role !== 'guest' && hasSession(identity.role)) {
+    return identity.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'storefront' }
+  }
+  if (to.meta.requiresAuth && !(identity.role === 'admin' && hasSession('admin'))) {
     return {
-      name: 'admin-login',
-      query: { redirect: to.fullPath },
+      name: 'login',
+      query: { role: 'admin', redirect: to.fullPath },
     }
   }
-  if (to.name === 'admin-login' && auth.isLoggedIn) {
-    return { name: 'admin-dashboard' }
-  }
-  const member = useMemberStore()
-  if (to.meta.requiresMember && !member.isLoggedIn) {
+  if (to.meta.requiresMember && !(identity.role === 'member' && hasSession('member'))) {
     return {
-      name: 'member-login',
-      query: { redirect: to.fullPath },
+      name: 'login',
+      query: { role: 'member', redirect: to.fullPath },
     }
   }
-  if ((to.name === 'member-login' || to.name === 'member-register') && member.isLoggedIn) {
+  if (to.name === 'member-register' && identity.role === 'member' && hasSession('member')) {
     return { name: 'storefront' }
   }
   return true

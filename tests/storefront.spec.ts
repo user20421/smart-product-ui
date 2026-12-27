@@ -15,6 +15,6 @@ test('商城可以搜索并打开已上架商品详情', async ({ page }) => {
 test('未登录访问购物车会进入会员登录页', async ({ page }) => {
   await page.goto('/cart')
 
-  await expect(page).toHaveURL(/\/member\/login\?redirect=(?:%2F|\/)cart/)
+  await expect(page).toHaveURL(/\/login\?role=member&redirect=(?:%2F|\/)cart/)
   await expect(page.getByRole('heading', { name: '会员登录', exact: true })).toBeVisible()
 })

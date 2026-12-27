@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowDown, Box, Collection, Folder, Goods, House, Shop, SwitchButton, User } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
+import { logoutSession } from '../../../shared/stores/session'
 
 const route = useRoute()
 const router = useRouter()
@@ -13,9 +14,9 @@ const roleName = computed(() => '系统管理员')
 
 async function handleCommand(command: string) {
   if (command === 'logout') {
-    await auth.logout()
+    await logoutSession()
     ElMessage.success('已退出登录')
-    await router.replace('/admin/login')
+    await router.replace({ path: '/login', query: { role: 'admin' } })
   } else if (command === 'storefront') {
     await router.push('/storefront')
   }

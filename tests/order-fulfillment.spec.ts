@@ -68,10 +68,13 @@ async function mockMemberSession(page: Page) {
   })
 }
 
-test('管理员登录页只保留管理员快捷账号', async ({ page }) => {
+test('统一登录页提供会员和管理员入口', async ({ page }) => {
   await page.goto('/admin/login')
 
-  await expect(page.getByRole('button', { name: '管理员', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/login\?role=admin/)
+  await expect(page.getByRole('button', { name: '会员登录', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '管理员登录', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '游客浏览', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '只读用户', exact: true })).toHaveCount(0)
 })
 

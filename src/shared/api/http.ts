@@ -1,6 +1,7 @@
 import axios, { AxiosError } from 'axios'
 import type { AxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '../types/api'
+import { useIdentityStore } from '../stores/identity'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -35,11 +36,13 @@ http.interceptors.response.use(
     if (error.response?.status === 401) {
       const memberRequest = isMemberRequest(error.config?.url)
       const prefix = memberRequest ? 'smart-product-member' : 'smart-product'
-      const loginPath = memberRequest ? '/member/login' : '/admin/login'
+      const role = memberRequest ? 'member' : 'admin'
       localStorage.removeItem(`${prefix}-token`)
       localStorage.removeItem(`${prefix}-user`)
-      if (window.location.pathname !== loginPath) {
-        window.location.assign(loginPath)
+      useIdentityStore().setRole('guest')
+      if (window.location.pathname !== '/login') {
+        const redirect = encodeURIComponent(window.location.pathname + window.location.search)
+        window.location.assign(`/login?role=${role}&redirect=${redirect}`)
       }
     }
     const message = error.response?.data?.message || error.message || '网络请求失败'
