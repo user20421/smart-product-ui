@@ -797,6 +797,22 @@ a {
   grid-column: 1 / -1;
 }
 
+.promotion-section {
+  margin-bottom: 24px;
+}
+
+.promotion-price {
+  color: #e11d48;
+}
+
+.original-price {
+  margin-right: 8px;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
 .storefront-product-card {
   overflow: hidden;
   padding: 0;

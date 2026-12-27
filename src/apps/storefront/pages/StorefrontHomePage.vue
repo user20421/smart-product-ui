@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPublicBrandsApi, getPublicCategoryTreeApi, getStorefrontProductApi, searchProductsApi } from '../api/product'
+import { getCurrentPromotionApi } from '../api/promotion'
 import { useRouter } from 'vue-router'
 import AppImage from '../../../shared/components/AppImage.vue'
 import StorefrontHeader from '../components/StorefrontHeader.vue'
@@ -9,6 +10,7 @@ import { useMemberStore } from '../../member/stores/auth'
 import { useCartStore } from '../../member/stores/cart'
 import type { Brand, CategoryNode } from '../../admin/types'
 import type { StorefrontProduct, StorefrontSku } from '../types'
+import type { PromotionProduct, PromotionWindow } from '../types/promotion'
 
 const router = useRouter()
 const member = useMemberStore()
@@ -21,6 +23,15 @@ const categories = ref<CategoryNode[]>([])
 const brands = ref<Brand[]>([])
 const detailVisible = ref(false)
 const currentProduct = ref<StorefrontProduct | null>(null)
+const promotion = ref<PromotionWindow | null>(null)
+const remainingSeconds = ref(0)
+let countdownTimer: ReturnType<typeof setInterval> | undefined
+const remainingText = computed(() => {
+  const hours = Math.floor(remainingSeconds.value / 3600).toString().padStart(2, '0')
+  const minutes = Math.floor((remainingSeconds.value % 3600) / 60).toString().padStart(2, '0')
+  const seconds = (remainingSeconds.value % 60).toString().padStart(2, '0')
+  return `${hours}:${minutes}:${seconds}`
+})
 const query = reactive({
   pageNum: 1,
   pageSize: 8,
@@ -36,11 +47,47 @@ onMounted(async () => {
     const [categoryData, brandData] = await Promise.all([getPublicCategoryTreeApi(), getPublicBrandsApi()])
     categories.value = categoryData
     brands.value = brandData
-    await loadProducts()
+    await Promise.all([loadProducts(), loadPromotion()])
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '商城数据加载失败')
   }
 })
+
+onUnmounted(stopCountdown)
+
+async function loadPromotion() {
+  try {
+    promotion.value = await getCurrentPromotionApi()
+    startCountdown()
+  } catch (error) {
+    stopCountdown()
+    throw error
+  }
+}
+
+function stopCountdown() {
+  if (countdownTimer !== undefined) {
+    clearInterval(countdownTimer)
+    countdownTimer = undefined
+  }
+}
+
+function startCountdown() {
+  stopCountdown()
+  if (!promotion.value) return
+  remainingSeconds.value = Math.max(0, Math.floor((new Date(promotion.value.endAt).getTime() - Date.now()) / 1000))
+  countdownTimer = setInterval(async () => {
+    if (remainingSeconds.value <= 0) {
+      try {
+        await loadPromotion()
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '活动加载失败')
+      }
+      return
+    }
+    remainingSeconds.value -= 1
+  }, 1000)
+}
 
 function flattenCategories(nodes: CategoryNode[], prefix = ''): { value: string; label: string }[] {
   return nodes.flatMap((node) => {
@@ -87,6 +134,42 @@ function formatPrice(product: StorefrontProduct) {
     : `¥${product.minPrice.toFixed(2)} - ¥${product.maxPrice.toFixed(2)}`
 }
 
+function promotionProduct(productId: string) {
+  return promotion.value?.products.find(product => product.id === productId)
+}
+
+function formatPromotionPrice(product: PromotionProduct) {
+  return product.minPromotionPrice === product.maxPromotionPrice
+    ? `¥${product.minPromotionPrice.toFixed(2)}`
+    : `¥${product.minPromotionPrice.toFixed(2)} - ¥${product.maxPromotionPrice.toFixed(2)}`
+}
+
+function formatOriginalPrice(product: PromotionProduct) {
+  return product.minOriginalPrice === product.maxOriginalPrice
+    ? `¥${product.minOriginalPrice.toFixed(2)}`
+    : `¥${product.minOriginalPrice.toFixed(2)} - ¥${product.maxOriginalPrice.toFixed(2)}`
+}
+
+function formatDetailPrice(product: StorefrontProduct) {
+  const promotion = promotionProduct(product.id)
+  return promotion ? formatPromotionPrice(promotion) : formatPrice(product)
+}
+
+function formatCurrentOriginalPrice(product: StorefrontProduct) {
+  const promotion = promotionProduct(product.id)
+  return promotion ? formatOriginalPrice(promotion) : ''
+}
+
+function promotionSku(skuId: string) {
+  return promotion.value?.products
+    .flatMap(product => product.skus)
+    .find(item => item.id === skuId)
+}
+
+function effectiveSkuPrice(sku: StorefrontSku) {
+  return promotionSku(sku.id)?.promotionPrice ?? sku.price
+}
+
 async function addToCart(sku: StorefrontSku) {
   if (!member.isLoggedIn) {
     ElMessage.warning('请先登录会员账号')
@@ -101,7 +184,7 @@ async function addToCart(sku: StorefrontSku) {
   }
 }
 
-async function openDetail(product: StorefrontProduct) {
+async function openDetail(product: { id: string }) {
   detailVisible.value = true
   detailLoading.value = true
   try {
@@ -135,6 +218,42 @@ async function openDetail(product: StorefrontProduct) {
     </section>
 
     <main class="storefront-main">
+      <section v-if="promotion" class="page-card promotion-section">
+        <div class="storefront-result-header">
+          <div>
+            <h2>限时抢购</h2>
+            <p>当前时段精选商品，全部 SKU 7 折</p>
+          </div>
+          <el-tag type="warning" size="large">距结束 {{ remainingText }}</el-tag>
+        </div>
+        <el-empty v-if="promotion.products.length === 0" description="当前时段暂无活动商品" />
+        <section v-else class="storefront-product-grid">
+          <button
+            v-for="product in promotion.products"
+            :key="product.id"
+            class="storefront-product-card"
+            @click="openDetail(product)"
+          >
+            <AppImage :src="product.mainImage" :width="400" :height="220" :alt="product.name" />
+            <div class="storefront-product-body">
+              <div class="product-tags">
+                <span>限时 7 折</span>
+                <span>{{ product.brandName }}</span>
+              </div>
+              <h3>{{ product.name }}</h3>
+              <p>{{ product.subTitle || '查看活动商品详情与规格价格' }}</p>
+              <div class="product-card-footer">
+                <div>
+                  <span class="original-price">{{ formatOriginalPrice(product) }}</span>
+                  <strong class="promotion-price">{{ formatPromotionPrice(product) }}</strong>
+                </div>
+                <span>立即抢购</span>
+              </div>
+            </div>
+          </button>
+        </section>
+      </section>
+
       <section class="storefront-filter-card">
         <el-form inline @submit.prevent="search">
           <el-form-item label="分类">
@@ -216,7 +335,12 @@ async function openDetail(product: StorefrontProduct) {
               <span class="detail-category">{{ currentProduct.categoryName }} / {{ currentProduct.brandName }}</span>
               <h2>{{ currentProduct.name }}</h2>
               <p>{{ currentProduct.subTitle }}</p>
-              <strong class="detail-price">{{ formatPrice(currentProduct) }}</strong>
+              <div>
+                <span v-if="promotionProduct(currentProduct.id)" class="original-price">
+                  {{ formatCurrentOriginalPrice(currentProduct) }}
+                </span>
+                <strong class="detail-price">{{ formatDetailPrice(currentProduct) }}</strong>
+              </div>
               <div class="detail-meta">商品编号：{{ currentProduct.spuNo }}</div>
             </div>
           </div>
@@ -229,8 +353,13 @@ async function openDetail(product: StorefrontProduct) {
                 {{ row.specs.map((spec: { name: string; value: string }) => `${spec.name}：${spec.value}`).join(' / ') }}
               </template>
             </el-table-column>
-            <el-table-column label="价格" width="110" align="right">
-              <template #default="{ row }">¥{{ row.price.toFixed(2) }}</template>
+            <el-table-column label="价格" width="150" align="right">
+              <template #default="{ row }">
+                <span v-if="promotionSku(row.id)" class="original-price">¥{{ row.price.toFixed(2) }}</span>
+                <strong :class="{ 'promotion-price': promotionSku(row.id) }">
+                  ¥{{ effectiveSkuPrice(row).toFixed(2) }}
+                </strong>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="130" align="center">
               <template #default="{ row }">
