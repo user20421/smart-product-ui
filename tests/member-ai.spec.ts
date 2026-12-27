@@ -109,6 +109,30 @@ for (const role of ['guest', 'admin'] as const) {
   })
 }
 
+test('桌面聊天窗口加宽且手机端不溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 1536, height: 960 })
+  await loginAsMember(page)
+  await mockStorefront(page)
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: 'AI 助手', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  const desktop = await dialog.boundingBox()
+  expect(desktop).not.toBeNull()
+  expect(desktop!.width).toBe(900)
+  expect(desktop!.height).toBe(620)
+  expect(desktop!.x + desktop!.width).toBe(1512)
+  expect(desktop!.y + desktop!.height).toBe(936)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const mobile = await dialog.boundingBox()
+  expect(mobile).not.toBeNull()
+  expect(mobile!.width).toBe(358)
+  expect(mobile!.height).toBe(812)
+  expect(mobile!.x + mobile!.width).toBe(374)
+  expect(mobile!.y + mobile!.height).toBe(828)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
 test('AI 请求失败时显示兜底消息并允许重试', async ({ page }) => {
   await loginAsMember(page)
   await mockStorefront(page)

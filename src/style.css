@@ -1260,7 +1260,7 @@ a {
 .ai-chat-panel {
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100vw - 32px));
+  width: min(900px, calc(100vw - 48px));
   height: min(620px, calc(100vh - 48px));
   overflow: hidden;
   border: 1px solid #e0e7f2;
@@ -1474,6 +1474,7 @@ a {
   }
 
   .ai-chat-panel {
+    width: calc(100vw - 32px);
     height: calc(100vh - 32px);
     height: calc(100dvh - 32px);
   }
