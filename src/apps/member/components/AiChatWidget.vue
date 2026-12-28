@@ -6,7 +6,7 @@ import { cancelAiActionApi, confirmAiActionApi, sendAiMessageApi } from '../api/
 import { useMemberStore } from '../stores/auth'
 import { useCartStore } from '../stores/cart'
 import { useAiStore } from '../stores/ai'
-import { orderAfterSaleStatusMeta, orderStatusMeta } from '../utils/order'
+import { orderStatusMeta } from '../utils/order'
 import { useIdentityStore } from '../../../shared/stores/identity'
 import AppImage from '../../../shared/components/AppImage.vue'
 import type { StorefrontProduct } from '../../storefront/types'
@@ -247,10 +247,6 @@ async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
                   <span class="ai-chat-order-summary">{{ order.itemSummary }}</span>
                   <span class="ai-chat-order-meta">
                     ¥{{ order.totalAmount.toFixed(2) }} · 共 {{ order.totalQuantity }} 件 · {{ order.createdAt.slice(0, 16).replace('T', ' ') }}
-                  </span>
-                  <span class="ai-chat-order-meta">
-                    {{ order.trackingNo ? `${order.carrier || '已发货'} · ${order.trackingNo}` : '暂未发货' }}
-                    · {{ orderAfterSaleStatusMeta[order.afterSaleStatus]?.label || order.afterSaleStatus }}
                   </span>
                 </button>
               </div>

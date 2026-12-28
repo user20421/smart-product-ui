@@ -1,8 +1,8 @@
 import { del, post } from '../../../shared/api/http'
 import type { StorefrontProduct } from '../../storefront/types'
-import type { OrderAfterSaleStatus, OrderStatus } from '../types/order'
+import type { OrderStatus } from '../types/order'
 
-export type AiChatIntent = 'MEMBER_PROFILE' | 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'ORDER_DETAIL' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'FALLBACK'
+export type AiChatIntent = 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'FALLBACK'
 export type AiActionStatus = 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
 
 export interface AiOrderSummary {
@@ -12,10 +12,6 @@ export interface AiOrderSummary {
   totalQuantity: number
   totalAmount: number
   createdAt: string
-  carrier: string | null
-  trackingNo: string | null
-  shippedAt: string | null
-  afterSaleStatus: OrderAfterSaleStatus
   itemSummary: string
 }
 

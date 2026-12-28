@@ -55,7 +55,7 @@ async function loginAsMember(page: Page) {
   }, memberProfile)
 }
 
-test('会员可以询问身份并查询和打开商品', async ({ page }) => {
+test('会员可以查询和打开商品', async ({ page }) => {
   const requests: { message: string; conversationId: string }[] = []
   await loginAsMember(page)
   await mockStorefront(page)
@@ -63,10 +63,6 @@ test('会员可以询问身份并查询和打开商品', async ({ page }) => {
     expect(route.request().headers().authorization).toBe('Bearer test-member-token')
     const request = route.request().postDataJSON() as { message: string; conversationId: string }
     requests.push(request)
-    if (request.message === '我是谁') {
-      await json(route, { conversationId: 'member-conversation', intent: 'MEMBER_PROFILE', answer: '你是 deploy_user。', products: [] })
-      return
-    }
     await json(route, {
       conversationId: 'member-conversation',
       intent: 'PRODUCT_DETAIL',
@@ -78,15 +74,13 @@ test('会员可以询问身份并查询和打开商品', async ({ page }) => {
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: '我是谁', exact: true }).click()
-  await expect(dialog.getByText('你是 deploy_user。', { exact: true })).toBeVisible()
-
+  const initialConversationId = await page.evaluate(() => sessionStorage.getItem('smart-product-ai-conversation:1001'))
   await dialog.getByRole('textbox', { name: 'AI 对话内容' }).fill('帮我查一下华为 Mate 80 多少钱')
   await dialog.getByRole('button', { name: '发送', exact: true }).click()
   await expect(dialog.getByText('华为 Mate 80 的价格为 ¥4999.00 - ¥5499.00。', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '查看商品：华为 Mate 80' })).toBeVisible()
-  expect(requests.map(request => request.conversationId)).toHaveLength(2)
-  expect(requests[1].conversationId).toBe('member-conversation')
+  expect(requests.map(request => request.conversationId)).toHaveLength(1)
+  expect(requests[0].conversationId).toBe(initialConversationId)
   expect(await page.evaluate(() => sessionStorage.getItem('smart-product-ai-conversation:1001'))).toBe('member-conversation')
 
   await dialog.getByRole('button', { name: '查看商品：华为 Mate 80' }).click()
@@ -158,10 +152,6 @@ test('会员可以查看精简订单结果并进入完整列表', async ({ page 
     totalQuantity: 1,
     totalAmount: 4999,
     createdAt: '2026-12-28T01:00:00',
-    carrier: '顺丰速运',
-    trackingNo: `SF2026000${index + 1}`,
-    shippedAt: '2026-12-28T02:00:00',
-    afterSaleStatus: 'NONE',
     itemSummary: '华为 Mate 80 × 1',
   }))
   await loginAsMember(page)
@@ -186,7 +176,7 @@ test('会员可以查看精简订单结果并进入完整列表', async ({ page 
 
   await expect(dialog.locator('.ai-chat-order')).toHaveCount(5)
   await expect(dialog.getByRole('button', { name: '查看订单：ORD20260001' })).toBeVisible()
-  await expect(dialog.getByText('顺丰速运 · SF20260001', { exact: false })).toBeVisible()
+  await expect(dialog.locator('.ai-chat-order-summary').first()).toHaveText('华为 Mate 80 × 1')
   await dialog.getByRole('button', { name: '查看完整信息', exact: true }).click()
   await expect(page).toHaveURL(/\/orders$/)
 })
