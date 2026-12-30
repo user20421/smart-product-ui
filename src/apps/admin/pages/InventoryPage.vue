@@ -5,6 +5,7 @@ import { getFlowsApi, getStocksApi, getWarehousesApi } from '../api/inventory'
 import { formatDateTime } from '../utils/product'
 import { useAuthStore } from '../stores/auth'
 import StockAdjustDialog from '../components/StockAdjustDialog.vue'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import type { InventoryFlow, InventoryStock, Warehouse } from '../types/inventory'
 
 const auth = useAuthStore()
@@ -172,16 +173,13 @@ async function handleSaved() {
           </template>
         </el-table-column>
       </el-table>
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="stockTotal"
-          :current-page="stockQuery.pageNum"
-          :page-size="stockQuery.pageSize"
-          @current-change="(page: number) => { stockQuery.pageNum = page; loadStocks() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="stockQuery.pageNum"
+        v-model:page-size="stockQuery.pageSize"
+        :total="stockTotal"
+        :loading="loading"
+        @change="loadStocks"
+      />
     </section>
 
     <section class="page-card product-table-card">
@@ -207,16 +205,13 @@ async function handleSaved() {
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </el-table-column>
       </el-table>
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="flowTotal"
-          :current-page="flowQuery.pageNum"
-          :page-size="flowQuery.pageSize"
-          @current-change="(page: number) => { flowQuery.pageNum = page; loadFlows() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="flowQuery.pageNum"
+        v-model:page-size="flowQuery.pageSize"
+        :total="flowTotal"
+        :loading="flowsLoading"
+        @change="loadFlows"
+      />
     </section>
 
     <StockAdjustDialog

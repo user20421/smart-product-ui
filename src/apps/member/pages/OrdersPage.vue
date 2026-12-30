@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import StorefrontHeader from '../../storefront/components/StorefrontHeader.vue'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import { cancelOrderApi, confirmOrderApi, getOrdersApi, payOrderApi } from '../api/order'
 import { orderAfterSaleStatusMeta, orderStatusMeta } from '../utils/order'
 import { formatDateTime } from '../../admin/utils/product'
@@ -11,60 +12,30 @@ import type { Order, OrderAfterSaleStatus, OrderStatus } from '../types/order'
 const router = useRouter()
 const orders = ref<Order[]>([])
 const loading = ref(false)
-const nextCursor = ref<string | null>(null)
-const hasMore = ref(false)
-const previousCursors = ref<string[]>([])
-const currentPage = computed(() => previousCursors.value.length + 1)
+const total = ref(0)
 const query = reactive({
-  cursor: undefined as string | undefined,
+  pageNum: 1,
   pageSize: 10,
   status: undefined as OrderStatus | undefined,
 })
 
 onMounted(() => load())
 
-async function load(cursor?: string) {
+async function load() {
   loading.value = true
   try {
-    const result = await getOrdersApi({ ...query, cursor })
+    const result = await getOrdersApi(query)
     orders.value = result.records
-    query.cursor = cursor
-    nextCursor.value = result.nextCursor
-    hasMore.value = result.hasMore
-    return true
+    total.value = result.total
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '订单加载失败')
-    return false
   } finally {
     loading.value = false
   }
 }
 
-function resetCursor() {
-  previousCursors.value = []
-  query.cursor = undefined
-  nextCursor.value = null
-  hasMore.value = false
-}
-
-async function nextPage() {
-  if (!hasMore.value || !nextCursor.value) return
-  const currentCursor = query.cursor || ''
-  if (await load(nextCursor.value)) {
-    previousCursors.value.push(currentCursor)
-  }
-}
-
-async function previousPage() {
-  if (previousCursors.value.length === 0) return
-  const cursor = previousCursors.value.at(-1)
-  if (await load(cursor || undefined)) {
-    previousCursors.value.pop()
-  }
-}
-
 function search() {
-  resetCursor()
+  query.pageNum = 1
   void load()
 }
 
@@ -75,7 +46,7 @@ async function pay(order: Order) {
     })
     await payOrderApi(order.id)
     ElMessage.success('支付成功')
-    await load(query.cursor)
+    await load()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error instanceof Error ? error.message : '支付失败')
@@ -90,7 +61,7 @@ async function confirmReceipt(order: Order) {
     })
     await confirmOrderApi(order.id)
     ElMessage.success('已确认收货')
-    await load(query.cursor)
+    await load()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error instanceof Error ? error.message : '确认收货失败')
@@ -105,7 +76,7 @@ async function cancel(order: Order) {
     })
     await cancelOrderApi(order.id)
     ElMessage.success('订单已取消，库存已释放')
-    await load(query.cursor)
+    await load()
   } catch (error) {
     if (error !== 'cancel' && error !== 'close') {
       ElMessage.error(error instanceof Error ? error.message : '取消订单失败')
@@ -183,11 +154,13 @@ async function cancel(order: Order) {
           </el-table-column>
         </el-table>
         <el-empty v-if="!loading && orders.length === 0" description="暂无订单" />
-        <div class="table-pagination">
-          <el-button :disabled="previousCursors.length === 0 || loading" @click="previousPage">上一页</el-button>
-          <span>第 {{ currentPage }} 页</span>
-          <el-button :disabled="!hasMore || loading" @click="nextPage">下一页</el-button>
-        </div>
+        <PaginationBar
+          v-model:page-num="query.pageNum"
+          v-model:page-size="query.pageSize"
+          :total="total"
+          :loading="loading"
+          @change="load"
+        />
       </section>
     </main>
   </div>

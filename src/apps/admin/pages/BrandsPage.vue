@@ -5,6 +5,7 @@ import { getBrandPageApi, updateBrandApi } from '../api/brand'
 import { formatDateTime } from '../utils/product'
 import { useAuthStore } from '../stores/auth'
 import AppImage from '../../../shared/components/AppImage.vue'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import BrandFormDialog from '../components/BrandFormDialog.vue'
 import type { Brand } from '../types'
 
@@ -150,16 +151,13 @@ async function toggleStatus(brand: Brand) {
           </template>
         </el-table-column>
       </el-table>
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :current-page="query.pageNum"
-          :page-size="query.pageSize"
-          @current-change="(page: number) => { query.pageNum = page; load() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :loading="loading"
+        @change="load"
+      />
     </section>
 
     <BrandFormDialog v-model="dialogVisible" :brand="currentBrand" @saved="load" />

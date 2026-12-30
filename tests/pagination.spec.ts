@@ -1,4 +1,4 @@
-import { expect, test, type Route } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 
 function success(data: unknown) {
   return { code: 'SUCCESS', message: 'success', data }
@@ -13,7 +13,7 @@ function product(id: string, name: string) {
     id,
     spuNo: `SPU-${id}`,
     name,
-    subTitle: '游标分页测试商品',
+    subTitle: '页码分页测试商品',
     mainImage: null,
     categoryId: '1',
     categoryName: '测试分类',
@@ -48,7 +48,17 @@ function order(id: string) {
   }
 }
 
-test('商城游标可以前后翻页且不会重复展示商品', async ({ page }) => {
+function pageData(records: unknown[], pageNum: number, pageSize: number) {
+  return { records, total: 30, pageNum, pageSize, pages: Math.ceil(30 / pageSize) }
+}
+
+async function jumpTo(page: Page, pageNum: number) {
+  await page.locator('.el-pagination__jump input').fill(String(pageNum))
+  await page.locator('.el-pagination__jump input').press('Enter')
+}
+
+test('商城支持页码、指定页、每页条数和上一页', async ({ page }) => {
+  let requestedSize = 0
   await page.route('**/api/open/categories/tree', route => json(route, []))
   await page.route('**/api/open/brands', route => json(route, []))
   await page.route('**/api/open/promotions/current', route => json(route, {
@@ -56,26 +66,32 @@ test('商城游标可以前后翻页且不会重复展示商品', async ({ page 
     endAt: new Date(Date.now() + 1800000).toISOString().slice(0, 19),
     products: [],
   }))
-  await page.route('**/api/open/products/search/cursor?*', route => {
-    const cursor = new URL(route.request().url()).searchParams.get('cursor')
-    return json(route, cursor === 'next-page'
-      ? { records: [product('2', '第二页商品')], nextCursor: null, hasMore: false }
-      : { records: [product('1', '第一页商品')], nextCursor: 'next-page', hasMore: true })
+  await page.route('**/api/open/products/search?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const pageNum = Number(params.get('pageNum') || 1)
+    requestedSize = Number(params.get('pageSize') || 8)
+    const records = pageNum === 3
+      ? [product('3', '第三页商品')]
+      : pageNum === 2 ? [product('2', '第二页商品')] : [product('1', '第一页商品')]
+    return json(route, pageData(records, pageNum, requestedSize))
   })
 
   await page.goto('/storefront')
   await expect(page.getByText('第一页商品', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '下一页', exact: true }).click()
+  await page.locator('.el-pagination .el-pager li').filter({ hasText: /^2$/ }).click()
   await expect(page.getByText('第二页商品', { exact: true })).toBeVisible()
   await expect(page.getByText('第一页商品', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '下一页', exact: true })).toBeDisabled()
 
-  await page.getByRole('button', { name: '上一页', exact: true }).click()
+  await jumpTo(page, 3)
+  await expect(page.getByText('第三页商品', { exact: true })).toBeVisible()
+  await page.locator('.el-pagination .el-select').click()
+  await page.getByRole('option', { name: '16条/页', exact: true }).click()
   await expect(page.getByText('第一页商品', { exact: true })).toBeVisible()
-  await expect(page.getByText('第 1 页', { exact: true })).toBeVisible()
+  expect(requestedSize).toBe(16)
+  await expect(page.locator('.el-pagination .is-active')).toHaveText('1')
 })
 
-test('会员订单使用游标前后翻页', async ({ page }) => {
+test('会员订单支持页码和指定页跳转', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('smart-product-active-role', 'member')
     localStorage.setItem('smart-product-member-token', 'test-member-token')
@@ -83,18 +99,19 @@ test('会员订单使用游标前后翻页', async ({ page }) => {
       id: '1001', username: 'member', nickname: '测试会员', roles: ['ROLE_MEMBER'], permissions: [],
     }))
   })
-  await page.route('**/api/orders/cursor?*', route => {
-    const cursor = new URL(route.request().url()).searchParams.get('cursor')
-    return json(route, cursor === 'next-orders'
-      ? { records: [order('2')], nextCursor: null, hasMore: false }
-      : { records: [order('1')], nextCursor: 'next-orders', hasMore: true })
+  await page.route('**/api/orders?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const pageNum = Number(params.get('pageNum') || 1)
+    const pageSize = Number(params.get('pageSize') || 10)
+    return json(route, pageData([order(String(pageNum))], pageNum, pageSize))
   })
 
   await page.goto('/orders')
   await expect(page.getByText('ORD-1', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '下一页', exact: true }).click()
+  await page.locator('.el-pagination .el-pager li').filter({ hasText: /^2$/ }).click()
   await expect(page.getByText('ORD-2', { exact: true })).toBeVisible()
-  await expect(page.getByText('第 2 页', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '上一页', exact: true }).click()
-  await expect(page.getByText('ORD-1', { exact: true })).toBeVisible()
+  await jumpTo(page, 3)
+  await expect(page.getByText('ORD-3', { exact: true })).toBeVisible()
+  await page.locator('.el-pagination .btn-prev').click()
+  await expect(page.getByText('ORD-2', { exact: true })).toBeVisible()
 })

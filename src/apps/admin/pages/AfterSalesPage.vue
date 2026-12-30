@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { approveAfterSaleApi, getAfterSalesApi, rejectAfterSaleApi } from '../api/afterSale'
 import { afterSaleStatusMeta } from '../../member/utils/order'
 import { formatDateTime } from '../utils/product'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import type { AfterSale, AfterSaleStatus } from '../../member/types/order'
 
 const afterSales = ref<AfterSale[]>([])
@@ -136,16 +137,13 @@ async function review(afterSale: AfterSale, approved: boolean) {
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && afterSales.length === 0" description="暂无售后申请" />
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :current-page="query.pageNum"
-          :page-size="query.pageSize"
-          @current-change="(page: number) => { query.pageNum = page; load() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :loading="loading"
+        @change="load"
+      />
     </section>
   </div>
 </template>

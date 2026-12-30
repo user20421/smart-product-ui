@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { getAdminOrdersApi, shipOrderApi } from '../api/order'
 import { orderAfterSaleStatusMeta, orderStatusMeta } from '../../member/utils/order'
 import { formatDateTime } from '../utils/product'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import type { Order, OrderAfterSaleStatus, OrderStatus } from '../../member/types/order'
 
 const orders = ref<Order[]>([])
@@ -153,16 +154,13 @@ async function ship(order: Order) {
         </el-table-column>
       </el-table>
       <el-empty v-if="!loading && orders.length === 0" description="暂无订单" />
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :current-page="query.pageNum"
-          :page-size="query.pageSize"
-          @current-change="(page: number) => { query.pageNum = page; load() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :loading="loading"
+        @change="load"
+      />
     </section>
   </div>
 </template>

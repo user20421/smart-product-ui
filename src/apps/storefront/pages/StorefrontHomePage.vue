@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { getPublicBrandsApi, getPublicCategoryTreeApi, getStorefrontProductApi, searchProductsApi } from '../api/product'
 import { getCurrentPromotionApi } from '../api/promotion'
 import AppImage from '../../../shared/components/AppImage.vue'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import StorefrontHeader from '../components/StorefrontHeader.vue'
 import { useMemberStore } from '../../member/stores/auth'
 import { useCartStore } from '../../member/stores/cart'
@@ -21,10 +22,7 @@ const canPurchase = computed(() => identity.role === 'member' && member.isLogged
 const loading = ref(false)
 const detailLoading = ref(false)
 const products = ref<StorefrontProduct[]>([])
-const nextCursor = ref<string | null>(null)
-const hasMore = ref(false)
-const previousCursors = ref<string[]>([])
-const currentPage = computed(() => previousCursors.value.length + 1)
+const total = ref(0)
 const categories = ref<CategoryNode[]>([])
 const brands = ref<Brand[]>([])
 const detailVisible = ref(false)
@@ -39,7 +37,7 @@ const remainingText = computed(() => {
   return `${hours}:${minutes}:${seconds}`
 })
 const query = reactive({
-  cursor: undefined as string | undefined,
+  pageNum: 1,
   pageSize: 8,
   keyword: '',
   categoryId: undefined as string | undefined,
@@ -68,7 +66,7 @@ watch(() => route.query.keyword, keyword => {
   query.brandId = undefined
   query.minPrice = undefined
   query.maxPrice = undefined
-  resetCursor()
+  query.pageNum = 1
   void loadProducts()
 })
 
@@ -113,43 +111,16 @@ function flattenCategories(nodes: CategoryNode[], prefix = ''): { value: string;
   })
 }
 
-async function loadProducts(cursor?: string) {
+async function loadProducts() {
   loading.value = true
   try {
-    const result = await searchProductsApi({ ...query, cursor })
+    const result = await searchProductsApi(query)
     products.value = result.records
-    query.cursor = cursor
-    nextCursor.value = result.nextCursor
-    hasMore.value = result.hasMore
-    return true
+    total.value = result.total
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '商品加载失败')
-    return false
   } finally {
     loading.value = false
-  }
-}
-
-function resetCursor() {
-  previousCursors.value = []
-  query.cursor = undefined
-  nextCursor.value = null
-  hasMore.value = false
-}
-
-async function nextPage() {
-  if (!hasMore.value || !nextCursor.value) return
-  const currentCursor = query.cursor || ''
-  if (await loadProducts(nextCursor.value)) {
-    previousCursors.value.push(currentCursor)
-  }
-}
-
-async function previousPage() {
-  if (previousCursors.value.length === 0) return
-  const cursor = previousCursors.value.at(-1)
-  if (await loadProducts(cursor || undefined)) {
-    previousCursors.value.pop()
   }
 }
 
@@ -158,7 +129,7 @@ function search() {
     ElMessage.warning('最低价格不能高于最高价格')
     return
   }
-  resetCursor()
+  query.pageNum = 1
   loadProducts()
 }
 
@@ -168,7 +139,7 @@ function reset() {
   query.brandId = undefined
   query.minPrice = undefined
   query.maxPrice = undefined
-  resetCursor()
+  query.pageNum = 1
   loadProducts()
 }
 
@@ -326,7 +297,7 @@ async function openDetail(product: { id: string }) {
       <div class="storefront-result-header">
         <div>
           <h2>商品列表</h2>
-          <p>已上架商品 · 第 {{ currentPage }} 页</p>
+          <p>共 {{ total }} 件已上架商品</p>
         </div>
       </div>
 
@@ -354,11 +325,15 @@ async function openDetail(product: { id: string }) {
         </button>
       </section>
 
-      <div class="table-pagination" style="margin-bottom: 30px">
-        <el-button :disabled="previousCursors.length === 0 || loading" @click="previousPage">上一页</el-button>
-        <span>第 {{ currentPage }} 页</span>
-        <el-button :disabled="!hasMore || loading" @click="nextPage">下一页</el-button>
-      </div>
+      <PaginationBar
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :loading="loading"
+        :page-sizes="[8, 16, 32, 64]"
+        style="margin-bottom: 30px"
+        @change="loadProducts"
+      />
     </main>
 
     <el-dialog v-model="detailVisible" title="商品详情" width="820px" destroy-on-close>

@@ -6,6 +6,7 @@ import { getProductApi, getProductsApi, offShelfApi, onShelfApi } from '../api/p
 import { formatDateTime, getProductStatusMeta } from '../utils/product'
 import { useAuthStore } from '../stores/auth'
 import AppImage from '../../../shared/components/AppImage.vue'
+import PaginationBar from '../../../shared/components/PaginationBar.vue'
 import ProductFormDialog from '../components/ProductFormDialog.vue'
 import ProductDetailDrawer from '../components/ProductDetailDrawer.vue'
 import type { Brand, CategoryNode, Product } from '../types'
@@ -230,16 +231,13 @@ async function toggleShelf(product: Product) {
         </el-table-column>
       </el-table>
 
-      <div class="table-pagination">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :current-page="query.pageNum"
-          :page-size="query.pageSize"
-          @current-change="(page: number) => { query.pageNum = page; loadProducts() }"
-        />
-      </div>
+      <PaginationBar
+        v-model:page-num="query.pageNum"
+        v-model:page-size="query.pageSize"
+        :total="total"
+        :loading="loading"
+        @change="loadProducts"
+      />
     </section>
 
     <ProductFormDialog
