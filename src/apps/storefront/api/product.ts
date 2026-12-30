@@ -1,10 +1,10 @@
 import { get } from '../../../shared/api/http'
-import type { PageResponse } from '../../../shared/types/api'
+import type { CursorPageResponse } from '../../../shared/types/api'
 import type { Brand, CategoryNode } from '../../admin/types'
 import type { StorefrontProduct, StorefrontSearchQuery } from '../types'
 
 export function searchProductsApi(params: StorefrontSearchQuery) {
-  return get<PageResponse<StorefrontProduct>>('/open/products/search', params)
+  return get<CursorPageResponse<StorefrontProduct>>('/open/products/search/cursor', params)
 }
 
 export function getStorefrontProductApi(id: string) {

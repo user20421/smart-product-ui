@@ -12,3 +12,9 @@ export interface PageResponse<T> {
   pageSize: number
   pages: number
 }
+
+export interface CursorPageResponse<T> {
+  records: T[]
+  nextCursor: string | null
+  hasMore: boolean
+}

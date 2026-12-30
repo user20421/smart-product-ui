@@ -29,7 +29,7 @@ test('库存流水兼容售后回补且后台各模块可正常切换', async ({
   await page.route('**/api/admin/warehouses', route => json(route, [
     { id: '1', code: 'WH1', name: '主仓', status: 'ENABLED' },
   ]))
-  await page.route('**/api/admin/inventory/stocks', route => json(route, []))
+  await page.route('**/api/admin/inventory/stocks?*', route => json(route, emptyPage(10)))
   await page.route('**/api/admin/inventory/flows?*', route => json(route, {
     records: [
       {

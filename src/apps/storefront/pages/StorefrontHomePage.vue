@@ -21,7 +21,10 @@ const canPurchase = computed(() => identity.role === 'member' && member.isLogged
 const loading = ref(false)
 const detailLoading = ref(false)
 const products = ref<StorefrontProduct[]>([])
-const total = ref(0)
+const nextCursor = ref<string | null>(null)
+const hasMore = ref(false)
+const previousCursors = ref<string[]>([])
+const currentPage = computed(() => previousCursors.value.length + 1)
 const categories = ref<CategoryNode[]>([])
 const brands = ref<Brand[]>([])
 const detailVisible = ref(false)
@@ -36,7 +39,7 @@ const remainingText = computed(() => {
   return `${hours}:${minutes}:${seconds}`
 })
 const query = reactive({
-  pageNum: 1,
+  cursor: undefined as string | undefined,
   pageSize: 8,
   keyword: '',
   categoryId: undefined as string | undefined,
@@ -65,7 +68,7 @@ watch(() => route.query.keyword, keyword => {
   query.brandId = undefined
   query.minPrice = undefined
   query.maxPrice = undefined
-  query.pageNum = 1
+  resetCursor()
   void loadProducts()
 })
 
@@ -110,16 +113,43 @@ function flattenCategories(nodes: CategoryNode[], prefix = ''): { value: string;
   })
 }
 
-async function loadProducts() {
+async function loadProducts(cursor?: string) {
   loading.value = true
   try {
-    const result = await searchProductsApi(query)
+    const result = await searchProductsApi({ ...query, cursor })
     products.value = result.records
-    total.value = result.total
+    query.cursor = cursor
+    nextCursor.value = result.nextCursor
+    hasMore.value = result.hasMore
+    return true
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '商品加载失败')
+    return false
   } finally {
     loading.value = false
+  }
+}
+
+function resetCursor() {
+  previousCursors.value = []
+  query.cursor = undefined
+  nextCursor.value = null
+  hasMore.value = false
+}
+
+async function nextPage() {
+  if (!hasMore.value || !nextCursor.value) return
+  const currentCursor = query.cursor || ''
+  if (await loadProducts(nextCursor.value)) {
+    previousCursors.value.push(currentCursor)
+  }
+}
+
+async function previousPage() {
+  if (previousCursors.value.length === 0) return
+  const cursor = previousCursors.value.at(-1)
+  if (await loadProducts(cursor || undefined)) {
+    previousCursors.value.pop()
   }
 }
 
@@ -128,7 +158,7 @@ function search() {
     ElMessage.warning('最低价格不能高于最高价格')
     return
   }
-  query.pageNum = 1
+  resetCursor()
   loadProducts()
 }
 
@@ -138,7 +168,7 @@ function reset() {
   query.brandId = undefined
   query.minPrice = undefined
   query.maxPrice = undefined
-  query.pageNum = 1
+  resetCursor()
   loadProducts()
 }
 
@@ -296,7 +326,7 @@ async function openDetail(product: { id: string }) {
       <div class="storefront-result-header">
         <div>
           <h2>商品列表</h2>
-          <p>共 {{ total }} 件已上架商品</p>
+          <p>已上架商品 · 第 {{ currentPage }} 页</p>
         </div>
       </div>
 
@@ -325,14 +355,9 @@ async function openDetail(product: { id: string }) {
       </section>
 
       <div class="table-pagination" style="margin-bottom: 30px">
-        <el-pagination
-          background
-          layout="total, prev, pager, next"
-          :total="total"
-          :current-page="query.pageNum"
-          :page-size="query.pageSize"
-          @current-change="(page: number) => { query.pageNum = page; loadProducts() }"
-        />
+        <el-button :disabled="previousCursors.length === 0 || loading" @click="previousPage">上一页</el-button>
+        <span>第 {{ currentPage }} 页</span>
+        <el-button :disabled="!hasMore || loading" @click="nextPage">下一页</el-button>
       </div>
     </main>
 

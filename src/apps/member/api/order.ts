@@ -1,13 +1,13 @@
 import { get, post } from '../../../shared/api/http'
-import type { PageResponse } from '../../../shared/types/api'
+import type { CursorPageResponse } from '../../../shared/types/api'
 import type { AfterSale, AfterSaleCreatePayload, CreateOrderPayload, Order, OrderStatus } from '../types/order'
 
 export function createOrderApi(data: CreateOrderPayload) {
   return post<Order>('/orders', data)
 }
 
-export function getOrdersApi(params: { pageNum: number; pageSize: number; status?: OrderStatus }) {
-  return get<PageResponse<Order>>('/orders', params)
+export function getOrdersApi(params: { cursor?: string; pageSize: number; status?: OrderStatus }) {
+  return get<CursorPageResponse<Order>>('/orders/cursor', params)
 }
 
 export function getOrderApi(id: string) {

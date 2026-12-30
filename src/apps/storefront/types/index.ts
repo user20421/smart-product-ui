@@ -33,7 +33,7 @@ export interface StorefrontProduct {
 }
 
 export interface StorefrontSearchQuery extends Record<string, unknown> {
-  pageNum: number
+  cursor?: string
   pageSize: number
   keyword?: string
   categoryId?: string

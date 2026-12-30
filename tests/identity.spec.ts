@@ -60,8 +60,8 @@ async function mockStorefront(page: Page) {
     endAt: new Date(Date.now() + 1800000).toISOString().slice(0, 19),
     products: [],
   }))
-  await page.route('**/api/open/products/search?*', route => json(route, {
-    records: [product], total: 1, pageNum: 1, pageSize: 8, pages: 1,
+  await page.route('**/api/open/products/search/cursor?*', route => json(route, {
+    records: [product], nextCursor: null, hasMore: false,
   }))
   await page.route('**/api/open/products/1', route => json(route, product))
 }

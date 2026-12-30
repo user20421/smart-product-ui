@@ -13,12 +13,17 @@ const flowsLoading = ref(false)
 const stocks = ref<InventoryStock[]>([])
 const flows = ref<InventoryFlow[]>([])
 const warehouses = ref<Warehouse[]>([])
-const total = ref(0)
+const stockTotal = ref(0)
+const flowTotal = ref(0)
 const dialogVisible = ref(false)
 const operationType = ref<'INBOUND' | 'OUTBOUND'>('INBOUND')
 const query = reactive({
   warehouseId: undefined as string | undefined,
   skuId: '',
+})
+const stockQuery = reactive({
+  pageNum: 1,
+  pageSize: 10,
 })
 const flowQuery = reactive({
   pageNum: 1,
@@ -50,10 +55,14 @@ onMounted(async () => {
 async function loadStocks() {
   loading.value = true
   try {
-    stocks.value = await getStocksApi({
+    const result = await getStocksApi({
       warehouseId: query.warehouseId,
       skuId: query.skuId.trim() || undefined,
+      pageNum: stockQuery.pageNum,
+      pageSize: stockQuery.pageSize,
     })
+    stocks.value = result.records
+    stockTotal.value = result.total
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '库存加载失败')
   } finally {
@@ -71,7 +80,7 @@ async function loadFlows() {
       pageSize: flowQuery.pageSize,
     })
     flows.value = result.records
-    total.value = result.total
+    flowTotal.value = result.total
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '流水加载失败')
   } finally {
@@ -80,15 +89,17 @@ async function loadFlows() {
 }
 
 function search() {
+  stockQuery.pageNum = 1
   flowQuery.pageNum = 1
-  Promise.all([loadStocks(), loadFlows()])
+  void Promise.all([loadStocks(), loadFlows()])
 }
 
 function reset() {
   query.warehouseId = undefined
   query.skuId = ''
+  stockQuery.pageNum = 1
   flowQuery.pageNum = 1
-  Promise.all([loadStocks(), loadFlows()])
+  void Promise.all([loadStocks(), loadFlows()])
 }
 
 function openAdjust(type: 'INBOUND' | 'OUTBOUND', stock?: InventoryStock) {
@@ -143,7 +154,7 @@ async function handleSaved() {
     <section class="page-card product-table-card" style="margin-bottom: 24px">
       <div class="detail-section-header">
         <h3>库存列表</h3>
-        <span class="form-tip">共 {{ stocks.length }} 条</span>
+        <span class="form-tip">共 {{ stockTotal }} 条</span>
       </div>
       <el-table v-loading="loading" :data="stocks" stripe>
         <el-table-column prop="warehouseId" label="仓库 ID" min-width="140" />
@@ -161,6 +172,16 @@ async function handleSaved() {
           </template>
         </el-table-column>
       </el-table>
+      <div class="table-pagination">
+        <el-pagination
+          background
+          layout="total, prev, pager, next"
+          :total="stockTotal"
+          :current-page="stockQuery.pageNum"
+          :page-size="stockQuery.pageSize"
+          @current-change="(page: number) => { stockQuery.pageNum = page; loadStocks() }"
+        />
+      </div>
     </section>
 
     <section class="page-card product-table-card">
@@ -190,7 +211,7 @@ async function handleSaved() {
         <el-pagination
           background
           layout="total, prev, pager, next"
-          :total="total"
+          :total="flowTotal"
           :current-page="flowQuery.pageNum"
           :page-size="flowQuery.pageSize"
           @current-change="(page: number) => { flowQuery.pageNum = page; loadFlows() }"

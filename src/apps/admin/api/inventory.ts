@@ -7,7 +7,7 @@ export function getWarehousesApi() {
 }
 
 export function getStocksApi(params: Record<string, unknown>) {
-  return get<InventoryStock[]>('/admin/inventory/stocks', params)
+  return get<PageResponse<InventoryStock>>('/admin/inventory/stocks', params)
 }
 
 export function getFlowsApi(params: Record<string, unknown>) {

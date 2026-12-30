@@ -75,8 +75,8 @@ test('商城展示统一抢购商品和详情活动价', async ({ page }) => {
   await page.route('**/api/open/promotions/current', route => json(route, promotion))
   await page.route('**/api/open/categories/tree', route => json(route, []))
   await page.route('**/api/open/brands', route => json(route, []))
-  await page.route('**/api/open/products/search?*', route => json(route, {
-    records: [storefrontProduct()], total: 1, pageNum: 1, pageSize: 8, pages: 1,
+  await page.route('**/api/open/products/search/cursor?*', route => json(route, {
+    records: [storefrontProduct()], nextCursor: null, hasMore: false,
   }))
   await page.route('**/api/open/products/1', route => json(route, storefrontProduct()))
 
