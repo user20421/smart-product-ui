@@ -26,6 +26,7 @@ test('库存流水兼容售后回补且后台各模块可正常切换', async ({
   await page.route('**/api/auth/me', route => json(route, {
     id: '1', username: 'admin', nickname: '系统管理员', roles: ['ROLE_ADMIN'], permissions: ['*'],
   }))
+  await page.route('**/api/admin/inspections/latest', route => json(route, null))
   await page.route('**/api/admin/warehouses', route => json(route, [
     { id: '1', code: 'WH1', name: '主仓', status: 'ENABLED' },
   ]))

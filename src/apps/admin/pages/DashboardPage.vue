@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { getProductsApi } from '../api/product'
 import { getBrandsApi, getCategoryTreeApi } from '../api/catalog'
 import { useAuthStore } from '../stores/auth'
+import InspectionCard from '../components/InspectionCard.vue'
 
 const auth = useAuthStore()
 const loading = ref(true)
@@ -54,6 +55,8 @@ onMounted(async () => {
         <span class="stat-description">清晰的三级分类体系</span>
       </div>
     </section>
+
+    <InspectionCard />
 
     <section class="page-card quick-start-card">
       <div class="card-title-row">

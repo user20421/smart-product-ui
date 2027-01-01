@@ -1,0 +1,36 @@
+import { get, post } from '../../../shared/api/http'
+
+export type InspectionSeverity = 'INFO' | 'WARNING' | 'CRITICAL'
+export type InspectionStatus = 'SUCCESS' | 'PARTIAL' | 'FAILED'
+
+export interface InspectionFinding {
+  id: string
+  type: string
+  severity: InspectionSeverity
+  title: string
+  evidence: Record<string, unknown>
+  recommendation: string
+}
+
+export interface InspectionSourceReport {
+  source: string
+  status: 'SUCCESS' | 'FAILED'
+  error: string | null
+  findings: InspectionFinding[]
+}
+
+export interface InspectionReport {
+  status: InspectionStatus
+  riskLevel: 'NONE' | InspectionSeverity
+  generatedAt: string
+  requestedBy: string
+  sources: InspectionSourceReport[]
+}
+
+export function runInspectionApi() {
+  return post<InspectionReport>('/admin/inspections/run')
+}
+
+export function getLatestInspectionApi() {
+  return get<InspectionReport | null>('/admin/inspections/latest')
+}
