@@ -1,9 +1,9 @@
-import { del, post } from '../../../shared/api/http'
+import { del, get, post } from '../../../shared/api/http'
 import type { StorefrontProduct } from '../../storefront/types'
 import type { OrderStatus } from '../types/order'
 
-export type AiChatIntent = 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'FALLBACK'
-export type AiActionStatus = 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED'
+export type AiChatIntent = 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'GUIDE' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'FALLBACK'
+export type AiActionStatus = 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED' | 'EXPIRED'
 
 export interface AiOrderSummary {
   id: string
@@ -46,8 +46,16 @@ export function sendAiMessageApi(conversationId: string, message: string) {
   return post<AiChatResponse>('/member/ai/chat', { conversationId, message }, { timeout: 65000 })
 }
 
+export function getCurrentAiActionApi(conversationId: string) {
+  return get<AiCartAction | null>('/member/ai/actions/current', { conversationId })
+}
+
 export function confirmAiActionApi(actionId: string, conversationId: string) {
   return post<AiCartAction>(`/member/ai/actions/${encodeURIComponent(actionId)}/confirm`, { conversationId })
+}
+
+export function refreshAiActionApi(actionId: string, conversationId: string) {
+  return post<AiCartAction>(`/member/ai/actions/${encodeURIComponent(actionId)}/refresh`, { conversationId })
 }
 
 export function cancelAiActionApi(actionId: string, conversationId: string) {

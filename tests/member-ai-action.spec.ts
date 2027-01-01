@@ -36,6 +36,7 @@ function previewAction() {
 }
 
 async function mockStorefront(page: Page) {
+  await page.route('**/api/member/ai/actions/current?*', route => json(route, null))
   await page.route('**/api/open/categories/tree', route => json(route, []))
   await page.route('**/api/open/brands', route => json(route, []))
   await page.route('**/api/open/promotions/current', route => json(route, {
@@ -149,4 +150,58 @@ test('过期预览不显示确认或取消按钮', async ({ page }) => {
   await expect(dialog.locator('.ai-action-status')).toHaveText('已过期')
   await expect(dialog.getByRole('button', { name: '确认执行', exact: true })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: '取消操作', exact: true })).toHaveCount(0)
+})
+
+
+test('重新打开页面后恢复待确认面板', async ({ page }) => {
+  await mockMemberSession(page)
+  await mockStorefront(page)
+  await page.route('**/api/member/ai/actions/current?*', route => json(route, previewAction()))
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: '打开 AI 助手' }).click()
+
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await expect(dialog.locator('.ai-action-card')).toBeVisible()
+  await expect(dialog.locator('.ai-action-status')).toHaveText('待确认')
+  await expect(dialog.getByRole('button', { name: '确认执行', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '取消操作', exact: true })).toBeVisible()
+})
+
+test('结果未知时可以刷新对账且不重复确认', async ({ page }) => {
+  let confirmCalls = 0
+  let refreshCalls = 0
+  await preparePage(page)
+  await page.route('**/api/member/ai/actions/action-1/confirm', async route => {
+    confirmCalls += 1
+    await json(route, {
+      ...previewAction(),
+      status: 'UNKNOWN',
+      message: '加购结果暂时无法确认，请刷新结果或到购物车核对。',
+    })
+  })
+  await page.route('**/api/member/ai/actions/action-1/refresh', async route => {
+    refreshCalls += 1
+    await json(route, {
+      ...previewAction(),
+      status: 'SUCCEEDED',
+      message: '该商品已在购物车，已核对且未重复添加。',
+      added: null,
+    })
+  })
+  await page.route('**/api/cart', route => json(route, {
+    items: [], totalQuantity: 1, totalAmount: 3499.3, selectedQuantity: 1, selectedAmount: 3499.3,
+  }))
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await dialog.getByRole('button', { name: '确认执行', exact: true }).click()
+  await expect(dialog.locator('.ai-action-status')).toHaveText('结果待确认')
+  await expect(dialog.getByRole('button', { name: '刷新结果', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '查看购物车', exact: true })).toBeVisible()
+
+  await dialog.getByRole('button', { name: '刷新结果', exact: true }).click()
+
+  await expect(dialog.locator('.ai-action-status')).toHaveText('已完成')
+  await expect(dialog.locator('.ai-action-result')).toHaveText('该商品已在购物车，已核对且未重复添加。')
+  await expect(dialog.getByRole('button', { name: '刷新结果', exact: true })).toHaveCount(0)
+  expect(confirmCalls).toBe(1)
+  expect(refreshCalls).toBe(1)
 })

@@ -35,6 +35,7 @@ function json(route: Route, data: unknown, status = 200) {
 }
 
 async function mockStorefront(page: Page) {
+  await page.route('**/api/member/ai/actions/current?*', route => json(route, null))
   await page.route('**/api/open/categories/tree', route => json(route, []))
   await page.route('**/api/open/brands', route => json(route, []))
   await page.route('**/api/open/promotions/current', route => json(route, {
@@ -245,7 +246,35 @@ test('退出并重新登录后开启空白 AI 会话', async ({ page }) => {
   await expect(page).toHaveURL(/\/storefront$/)
   await page.getByRole('button', { name: '打开 AI 助手' }).click()
   dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
-  await expect(dialog.getByText('你好，我是商城 AI 助手。可以陪你闲聊，也可以帮你查询商品和订单信息。', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('你好，我是商城 AI 助手。可以陪你闲聊、查询商品和订单，也可以帮你确认加购。', { exact: true })).toBeVisible()
   await expect(dialog.getByText('这次对话应该被清除', { exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => sessionStorage.getItem('smart-product-ai-conversation:1001'))).not.toBe('member-conversation')
+})
+
+
+test('不支持的操作会引导用户到对应页面', async ({ page }) => {
+  await loginAsMember(page)
+  await mockStorefront(page)
+  await page.route('**/api/member/ai/chat', route => json(route, {
+    conversationId: 'member-conversation',
+    intent: 'GUIDE',
+    answer: '支付、取消、确认收货和售后请到“我的订单”处理。',
+    products: [],
+    orders: [],
+    truncated: false,
+    viewAllUrl: '/orders',
+    action: null,
+  }))
+  await page.route('**/api/orders?*', route => json(route, {
+    records: [], total: 0, pageNum: 1, pageSize: 10, pages: 0,
+  }))
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: '打开 AI 助手' }).click()
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await dialog.getByRole('textbox', { name: 'AI 对话内容' }).fill('帮我取消订单')
+  await dialog.getByRole('button', { name: '发送', exact: true }).click()
+
+  await expect(dialog.getByText('支付、取消、确认收货和售后请到“我的订单”处理。', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '前往处理', exact: true }).click()
+  await expect(page).toHaveURL(/\/orders$/)
 })

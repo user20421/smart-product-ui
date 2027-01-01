@@ -2,7 +2,13 @@
 import { nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Close, Promotion } from '@element-plus/icons-vue'
-import { cancelAiActionApi, confirmAiActionApi, sendAiMessageApi } from '../api/ai'
+import {
+  cancelAiActionApi,
+  confirmAiActionApi,
+  getCurrentAiActionApi,
+  refreshAiActionApi,
+  sendAiMessageApi,
+} from '../api/ai'
 import { useMemberStore } from '../stores/auth'
 import { useCartStore } from '../stores/cart'
 import { useAiStore } from '../stores/ai'
@@ -10,12 +16,13 @@ import { orderStatusMeta } from '../utils/order'
 import { useIdentityStore } from '../../../shared/stores/identity'
 import AppImage from '../../../shared/components/AppImage.vue'
 import type { StorefrontProduct } from '../../storefront/types'
-import type { AiCartAction, AiOrderSummary } from '../api/ai'
+import type { AiCartAction, AiChatIntent, AiOrderSummary } from '../api/ai'
 
 interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+  intent?: AiChatIntent
   products?: StorefrontProduct[]
   orders?: AiOrderSummary[]
   truncated?: boolean
@@ -47,6 +54,9 @@ watch(() => identity.role, role => {
   if (role !== 'member') ai.close()
 }, { immediate: true })
 watch(() => [ai.isOpen, messages.value.length, sending.value], scrollToBottom)
+watch(() => ai.isOpen, isOpen => {
+  if (isOpen) void restoreCurrentAction()
+})
 
 function resetConversation() {
   activeRequest += 1
@@ -58,7 +68,7 @@ function resetConversation() {
   messages.value = [{
     id: crypto.randomUUID(),
     role: 'assistant',
-    content: '你好，我是商城 AI 助手。可以陪你闲聊，也可以帮你查询商品和订单信息。',
+    content: '你好，我是商城 AI 助手。可以陪你闲聊、查询商品和订单，也可以帮你确认加购。',
   }]
   if (!member.user) {
     conversationId.value = ''
@@ -73,11 +83,37 @@ function conversationKey(memberId = member.user?.id || '') {
   return `smart-product-ai-conversation:${memberId}`
 }
 
+async function restoreCurrentAction() {
+  if (!member.user || !conversationId.value) return
+  const memberId = member.user.id
+  const conversation = conversationId.value
+  const requestId = ++activeActionRequest
+  try {
+    const action = await getCurrentAiActionApi(conversation)
+    if (requestId !== activeActionRequest || !action || member.user?.id !== memberId) return
+    if (conversationId.value !== conversation) return
+    const existing = messages.value.find(item => item.action?.actionId === action.actionId)
+    if (existing) {
+      existing.action = action
+    } else {
+      messages.value.push({
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: action.message,
+        intent: 'CART_ADD_PREVIEW',
+        action,
+      })
+    }
+  } catch {
+  }
+}
+
 async function sendMessage(text = input.value) {
   const message = text.trim()
   if (!message || sending.value || identity.role !== 'member' || !member.user) return
   const memberId = member.user.id
   const requestId = ++activeRequest
+  activeActionRequest += 1
   messages.value.push({ id: crypto.randomUUID(), role: 'user', content: message })
   input.value = ''
   sending.value = true
@@ -90,6 +126,7 @@ async function sendMessage(text = input.value) {
       id: crypto.randomUUID(),
       role: 'assistant',
       content: response.answer,
+      intent: response.intent,
       products: response.products,
       orders: response.orders,
       truncated: response.truncated,
@@ -142,6 +179,7 @@ function actionStatusText(action?: AiCartAction) {
     EXECUTING: '执行中',
     SUCCEEDED: '已完成',
     FAILED: '执行失败',
+    UNKNOWN: '结果待确认',
     CANCELLED: '已取消',
     EXPIRED: '已过期',
   }[action.status]
@@ -159,20 +197,27 @@ function cancelAction(action?: AiCartAction) {
   if (action) void resolveAction(action, 'cancel')
 }
 
-async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
-  if (actionBusy.value || !isActionPending(action) || !member.user) return
+function refreshAction(action?: AiCartAction) {
+  if (action) void resolveAction(action, 'refresh')
+}
+
+async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel' | 'refresh') {
+  if (actionBusy.value || !member.user) return
+  if (type === 'refresh' ? action.status !== 'UNKNOWN' : !isActionPending(action)) return
   const memberId = member.user.id
   const requestId = ++activeActionRequest
   actionBusy.value = true
   try {
     const response = type === 'confirm'
       ? await confirmAiActionApi(action.actionId, conversationId.value)
-      : await cancelAiActionApi(action.actionId, conversationId.value)
+      : type === 'cancel'
+        ? await cancelAiActionApi(action.actionId, conversationId.value)
+        : await refreshAiActionApi(action.actionId, conversationId.value)
     if (requestId !== activeActionRequest || member.user?.id !== memberId) return
     const message = messages.value.find(item => item.action?.actionId === action.actionId)
     if (message) message.action = response
     messages.value.push({ id: crypto.randomUUID(), role: 'assistant', content: response.message })
-    if (type === 'confirm' && response.status === 'SUCCEEDED') {
+    if (type !== 'cancel' && response.status === 'SUCCEEDED') {
       void cart.load().catch(() => undefined)
     }
   } catch {
@@ -180,7 +225,7 @@ async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
       messages.value.push({
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: type === 'confirm' ? '加购结果暂时无法确认，请稍后重试。' : '操作暂时无法完成，请稍后重试。',
+        content: type === 'cancel' ? '取消操作暂时无法完成，请稍后重试。' : '加购结果暂时无法确认，请稍后重试。',
       })
     }
   } finally {
@@ -251,10 +296,10 @@ async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
                 </button>
               </div>
               <button
-                v-if="message.truncated && message.viewAllUrl"
+                v-if="message.viewAllUrl && (message.truncated || message.intent === 'GUIDE')"
                 class="ai-chat-view-all"
                 @click="viewAll(message.viewAllUrl)"
-              >查看完整信息</button>
+              >{{ message.intent === 'GUIDE' ? '前往处理' : '查看完整信息' }}</button>
               <div v-if="message.action" class="ai-action-card">
                 <div class="ai-action-header">
                   <strong>加购确认</strong>
@@ -271,17 +316,21 @@ async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel') {
                   <el-button type="primary" size="small" :loading="actionBusy" @click="confirmAction(message.action)">确认执行</el-button>
                   <el-button size="small" :disabled="actionBusy" @click="cancelAction(message.action)">取消操作</el-button>
                 </div>
+                <div v-if="message.action.status === 'UNKNOWN'" class="ai-action-buttons">
+                  <el-button type="primary" size="small" :loading="actionBusy" @click="refreshAction(message.action)">刷新结果</el-button>
+                  <el-button size="small" :disabled="actionBusy" @click="viewAll('/cart')">查看购物车</el-button>
+                </div>
               </div>
             </div>
           </div>
           <div v-if="sending" class="ai-chat-message is-assistant">
             <span class="ai-chat-message-role">AI</span>
-            <p class="ai-chat-message-content ai-chat-thinking">正在思考...</p>
+            <p class="ai-chat-message-content ai-chat-thinking">正在处理...</p>
           </div>
         </div>
 
         <div v-if="messages.length === 1 && !sending" class="ai-chat-suggestions">
-          <button @click="sendMessage('我是谁')">我是谁</button>
+          <button @click="sendMessage('推荐商品')">推荐商品</button>
           <button @click="sendMessage('华为 Mate 80 多少钱')">查询商品价格</button>
           <button @click="sendMessage('查询最近3个订单')">最近3个订单</button>
           <button @click="sendMessage('今天心情不错')">随便聊聊</button>
