@@ -75,6 +75,7 @@ function formatEvidence(evidence: Record<string, unknown>) {
     <div v-loading="loading" class="inspection-content">
       <el-empty v-if="!report" description="暂无巡检报告，点击“立即巡检”开始检查。" />
       <template v-else>
+        <el-alert v-if="report.summary" class="inspection-summary-text" :title="report.summary" type="info" show-icon :closable="false" />
         <div class="inspection-summary">
           <el-tag :type="report.status === 'SUCCESS' ? 'success' : report.status === 'PARTIAL' ? 'warning' : 'danger'">
             {{ statusText(report.status) }}
@@ -141,6 +142,9 @@ function formatEvidence(evidence: Record<string, unknown>) {
 }
 .inspection-content {
   min-height: 100px;
+}
+.inspection-summary-text {
+  margin-bottom: 14px;
 }
 .inspection-summary {
   flex-wrap: wrap;

@@ -24,6 +24,7 @@ export interface InspectionReport {
   riskLevel: 'NONE' | InspectionSeverity
   generatedAt: string
   requestedBy: string
+  summary: string | null
   sources: InspectionSourceReport[]
 }
 

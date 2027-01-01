@@ -112,7 +112,7 @@ deploy/
 
 ## 运营巡检助手
 
-管理后台工作台包含 `InspectionCard.vue`，支持手动执行只读巡检、查看三类异常、执行状态、风险级别和原始数据依据。`src/apps/admin/api/inspection.ts` 对应 `/admin/inspections/run` 与 `/admin/inspections/latest`，不提供自动调度或写操作入口。
+管理后台工作台包含 `InspectionCard.vue`，支持手动执行只读巡检、查看三类异常、执行状态、风险级别、模型摘要和原始数据依据。`src/apps/admin/api/inspection.ts` 对应 `/admin/inspections/run` 与 `/admin/inspections/latest`，摘要缓存复用，不提供写操作入口。Python 定时任务每 60 分钟执行确定性巡检，管理员查看时才生成摘要。
 
 ## 会员 AI 交互
 

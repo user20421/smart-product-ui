@@ -34,6 +34,7 @@ const partialReport = {
   riskLevel: 'CRITICAL',
   generatedAt: '2027-01-01T15:00:00Z',
   requestedBy: '1',
+  summary: '本次巡检发现 1 项需关注事项，优先处理库存风险。',
   sources: [
     {
       source: 'inventory',
@@ -72,6 +73,7 @@ test('管理员可以查看巡检依据并重新执行巡检', async ({ page }) 
 
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: '运营巡检助手' })).toBeVisible()
+  await expect(page.getByText('本次巡检发现 1 项需关注事项，优先处理库存风险。', { exact: true })).toBeVisible()
   await expect(page.getByText('部分完成', { exact: true })).toBeVisible()
   await expect(page.getByText('SKU 20000 预计还可销售 1.5 天', { exact: true })).toBeVisible()
   await expect(page.getByText('该项数据暂时不可用', { exact: true })).toBeVisible()
