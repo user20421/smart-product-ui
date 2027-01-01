@@ -4,6 +4,7 @@ import { getProductsApi } from '../api/product'
 import { getBrandsApi, getCategoryTreeApi } from '../api/catalog'
 import { useAuthStore } from '../stores/auth'
 import InspectionCard from '../components/InspectionCard.vue'
+import ReindexActionCard from '../components/ReindexActionCard.vue'
 
 const auth = useAuthStore()
 const loading = ref(true)
@@ -57,6 +58,7 @@ onMounted(async () => {
     </section>
 
     <InspectionCard />
+    <ReindexActionCard />
 
     <section class="page-card quick-start-card">
       <div class="card-title-row">

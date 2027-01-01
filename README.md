@@ -112,7 +112,9 @@ deploy/
 
 ## 运营巡检助手
 
-管理后台工作台包含 `InspectionCard.vue`，支持手动执行只读巡检、查看三类异常、执行状态、风险级别、模型摘要和原始数据依据。`src/apps/admin/api/inspection.ts` 对应 `/admin/inspections/run` 与 `/admin/inspections/latest`，摘要缓存复用，不提供写操作入口。Python 定时任务每 60 分钟执行确定性巡检，管理员查看时才生成摘要。
+管理后台工作台包含 `InspectionCard.vue`，支持手动执行只读巡检、查看三类异常、执行状态、风险级别、模型摘要和原始数据依据。`src/apps/admin/api/inspection.ts` 对应 `/admin/inspections/run` 与 `/admin/inspections/latest`，摘要缓存复用。Python 定时任务每 60 分钟执行确定性巡检，管理员查看时才生成摘要。
+
+`ReindexActionCard.vue` 提供受控的索引重建入口：先生成一致性预览，再确认执行或取消；执行后展示成功、失败或结果未知状态，未知结果只允许只读复检。确认请求超时为 120 秒，重复点击由按钮状态和方法守卫共同阻止。全量事件同步期间可能保持 `UNKNOWN`，管理员可稍后刷新，不会自动重放重建。
 
 ## 会员 AI 交互
 
@@ -137,7 +139,7 @@ Playwright 配置位于 `playwright.config.ts`：
 - 使用本机 Chrome/Chromium，单 worker 顺序执行。
 - 自动启动或复用 `127.0.0.1:5173`。
 - 测试失败时保留截图。
-- 覆盖身份权限、后台导航、商城、分页、订单履约售后、抢购和会员 AI。
+- 覆盖身份权限、后台导航、商城、分页、订单履约售后、抢购、会员 AI、运营巡检和索引动作。
 
 运行端到端测试前，后端 Gateway 与相关业务服务必须可用。后端完整验证和压测见 `../smart-product-system/docs/testing.md`。
 

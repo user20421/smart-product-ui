@@ -109,3 +109,117 @@ test('没有异常时也能完成巡检并展示正常状态', async ({ page }) 
   await expect(page.getByText('正常', { exact: true })).toBeVisible()
   await expect(page.getByText('暂未发现异常。', { exact: true })).toHaveCount(3)
 })
+
+const reindexPreview = {
+  actionId: 'reindex-1',
+  type: 'REINDEX',
+  status: 'PENDING',
+  message: '确认后将从 MySQL 全量重建商品索引，请确认是否继续。',
+  preview: {
+    backend: 'elasticsearch',
+    mysqlOnShelfCount: 101,
+    elasticsearchDocumentCount: 100,
+    difference: 1,
+    outboxPendingCount: 0,
+  },
+  createdAt: '2027-01-02T00:00:00Z',
+  expiresAt: '2027-01-02T00:05:00Z',
+}
+
+async function setupReindex(page: Page, response = reindexPreview) {
+  await setupAdmin(page, null)
+  await page.route('**/api/admin/inspections/actions/reindex/prepare', route => json(route, response))
+}
+
+test('索引重建预览可以取消且不会执行', async ({ page }) => {
+  let confirmCount = 0
+  await setupReindex(page)
+  await page.route('**/api/admin/inspections/actions/reindex-1/confirm', route => {
+    confirmCount += 1
+    return json(route, reindexPreview)
+  })
+  await page.route('**/api/admin/inspections/actions/reindex-1/cancel', route => json(route, {
+    ...reindexPreview,
+    status: 'CANCELLED',
+    message: '操作已取消，未执行重建。',
+  }))
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '生成重建预览', exact: true }).click()
+  await expect(page.getByText('MySQL 上架商品', { exact: true })).toBeVisible()
+  await expect(page.locator('.consistency-grid')).toContainText('101')
+  await page.getByRole('button', { name: '取消操作', exact: true }).click()
+
+  await expect(page.getByText('操作已取消，未执行重建。', { exact: true })).toBeVisible()
+  expect(confirmCount).toBe(0)
+})
+
+test('重复点击确认只发送一次重建请求并展示成功', async ({ page }) => {
+  let confirmCount = 0
+  await setupReindex(page)
+  await page.route('**/api/admin/inspections/actions/reindex-1/confirm', async route => {
+    confirmCount += 1
+    await new Promise(resolve => setTimeout(resolve, 150))
+    await json(route, {
+      ...reindexPreview,
+      status: 'SUCCEEDED',
+      message: '索引重建与复核已完成。',
+    })
+  })
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '生成重建预览', exact: true }).click()
+  await page.getByRole('button', { name: '确认执行', exact: true }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+  })
+
+  await expect(page.getByText('索引重建与复核已完成。', { exact: true })).toBeVisible()
+  expect(confirmCount).toBe(1)
+})
+
+test('索引重建结果未知时可以只读刷新结果', async ({ page }) => {
+  let refreshCount = 0
+  await setupReindex(page)
+  await page.route('**/api/admin/inspections/actions/reindex-1/confirm', route => json(route, {
+    ...reindexPreview,
+    status: 'UNKNOWN',
+    message: '重建结果暂时无法确认，请刷新结果或到商品页核对。',
+  }))
+  await page.route('**/api/admin/inspections/actions/reindex-1', route => {
+    refreshCount += 1
+    return json(route, {
+      ...reindexPreview,
+      status: 'SUCCEEDED',
+      message: '索引重建与复核已完成。',
+    })
+  })
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '生成重建预览', exact: true }).click()
+  await page.getByRole('button', { name: '确认执行', exact: true }).click()
+  await expect(page.getByText('结果待确认', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '刷新结果', exact: true }).click()
+
+  await expect(page.getByText('索引重建与复核已完成。', { exact: true })).toBeVisible()
+  expect(refreshCount).toBe(1)
+})
+
+test('索引一致时只提示无需重建', async ({ page }) => {
+  await setupReindex(page, {
+    ...reindexPreview,
+    actionId: '',
+    status: 'NO_ACTION',
+    message: 'MySQL 与 ES 当前一致，无需重建索引。',
+    preview: { ...reindexPreview.preview, elasticsearchDocumentCount: 101, difference: 0 },
+    createdAt: '',
+    expiresAt: '',
+  })
+
+  await page.goto('/admin')
+  await page.getByRole('button', { name: '生成重建预览', exact: true }).click()
+
+  await expect(page.getByText('MySQL 与 ES 当前一致，无需重建索引。', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '确认执行', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '取消操作', exact: true })).toHaveCount(0)
+})

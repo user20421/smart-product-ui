@@ -35,3 +35,37 @@ export function runInspectionApi() {
 export function getLatestInspectionApi() {
   return get<InspectionReport | null>('/admin/inspections/latest')
 }
+
+export type InspectionActionStatus = 'NO_ACTION' | 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED' | 'EXPIRED'
+
+export interface InspectionAction {
+  actionId: string
+  type: 'REINDEX'
+  status: InspectionActionStatus
+  message: string
+  preview: {
+    backend?: string
+    mysqlOnShelfCount?: number
+    elasticsearchDocumentCount?: number
+    difference?: number
+    outboxPendingCount?: number
+  }
+  createdAt: string
+  expiresAt: string
+}
+
+export function prepareReindexApi() {
+  return post<InspectionAction>('/admin/inspections/actions/reindex/prepare')
+}
+
+export function confirmInspectionActionApi(actionId: string) {
+  return post<InspectionAction>(`/admin/inspections/actions/${actionId}/confirm`, undefined, { timeout: 120000 })
+}
+
+export function cancelInspectionActionApi(actionId: string) {
+  return post<InspectionAction>(`/admin/inspections/actions/${actionId}/cancel`)
+}
+
+export function refreshInspectionActionApi(actionId: string) {
+  return get<InspectionAction>(`/admin/inspections/actions/${actionId}`)
+}
