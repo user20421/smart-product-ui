@@ -138,7 +138,8 @@ async function sendMessage(text = input.value) {
       messages.value.push({
         id: crypto.randomUUID(),
         role: 'assistant',
-        content: '暂时无法完成这次对话，请稍后重试。你也可以到商城首页直接搜索商品。',
+        content: 'AI 助手当前暂时不可用。你仍可在商城搜索商品、在购物车结算，或到“我的订单”处理订单。',
+        intent: 'AI_UNAVAILABLE',
       })
     }
   } finally {
@@ -300,6 +301,10 @@ async function resolveAction(action: AiCartAction, type: 'confirm' | 'cancel' | 
                 class="ai-chat-view-all"
                 @click="viewAll(message.viewAllUrl)"
               >{{ message.intent === 'GUIDE' ? '前往处理' : '查看完整信息' }}</button>
+              <div v-if="message.intent === 'AI_UNAVAILABLE'">
+                <button class="ai-chat-view-all" @click="viewAll('/storefront')">前往商城</button>
+                <button class="ai-chat-view-all" @click="viewAll('/orders')">我的订单</button>
+              </div>
               <div v-if="message.action" class="ai-action-card">
                 <div class="ai-action-header">
                   <strong>加购确认</strong>

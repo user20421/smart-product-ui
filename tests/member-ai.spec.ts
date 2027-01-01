@@ -140,7 +140,9 @@ test('AI 请求失败时显示兜底消息并允许重试', async ({ page }) => 
   await page.getByRole('button', { name: '打开 AI 助手' }).click()
   const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
   await dialog.getByRole('button', { name: '随便聊聊', exact: true }).click()
-  await expect(dialog.getByText('暂时无法完成这次对话，请稍后重试。你也可以到商城首页直接搜索商品。', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('AI 助手当前暂时不可用。你仍可在商城搜索商品、在购物车结算，或到“我的订单”处理订单。', { exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '前往商城', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '我的订单', exact: true })).toBeVisible()
   await expect(dialog.getByRole('textbox', { name: 'AI 对话内容' })).toBeEnabled()
   await expect(dialog.getByRole('button', { name: '发送', exact: true })).toBeDisabled()
 })
@@ -276,5 +278,32 @@ test('不支持的操作会引导用户到对应页面', async ({ page }) => {
 
   await expect(dialog.getByText('支付、取消、确认收货和售后请到“我的订单”处理。', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: '前往处理', exact: true }).click()
+  await expect(page).toHaveURL(/\/orders$/)
+})
+
+
+test('模型额度耗尽时显示传统页面入口', async ({ page }) => {
+  await loginAsMember(page)
+  await mockStorefront(page)
+  await page.route('**/api/member/ai/chat', route => json(route, {
+    conversationId: 'member-conversation',
+    intent: 'AI_UNAVAILABLE',
+    answer: 'AI 助手当前暂时不可用。你仍可在商城搜索商品、在购物车结算，或到“我的订单”处理订单。',
+    products: [],
+    orders: [],
+    truncated: false,
+    viewAllUrl: null,
+    action: null,
+  }))
+  await page.route('**/api/orders?*', route => json(route, {
+    records: [], total: 0, pageNum: 1, pageSize: 10, pages: 0,
+  }))
+  await page.goto('/storefront')
+  await page.getByRole('button', { name: '打开 AI 助手' }).click()
+  const dialog = page.getByRole('dialog', { name: '会员 AI 助手' })
+  await dialog.getByRole('button', { name: '随便聊聊', exact: true }).click()
+
+  await expect(dialog.getByText('AI 助手当前暂时不可用。你仍可在商城搜索商品、在购物车结算，或到“我的订单”处理订单。', { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: '我的订单', exact: true }).click()
   await expect(page).toHaveURL(/\/orders$/)
 })

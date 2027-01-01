@@ -2,7 +2,7 @@ import { del, get, post } from '../../../shared/api/http'
 import type { StorefrontProduct } from '../../storefront/types'
 import type { OrderStatus } from '../types/order'
 
-export type AiChatIntent = 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'GUIDE' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'FALLBACK'
+export type AiChatIntent = 'PRODUCT_SEARCH' | 'PRODUCT_DETAIL' | 'ORDER_SEARCH' | 'CART_ADD_PREVIEW' | 'NO_ACTION' | 'GUIDE' | 'MULTIPLE_INTENT' | 'GENERAL_CHAT' | 'AI_UNAVAILABLE' | 'FALLBACK'
 export type AiActionStatus = 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED' | 'EXPIRED'
 
 export interface AiOrderSummary {
