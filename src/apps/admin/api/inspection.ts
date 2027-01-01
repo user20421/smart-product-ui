@@ -38,6 +38,13 @@ export function getLatestInspectionApi() {
 
 export type InspectionActionStatus = 'NO_ACTION' | 'PENDING' | 'EXECUTING' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN' | 'CANCELLED' | 'EXPIRED'
 
+export interface SearchMismatch {
+  productId: string
+  reason: string
+  mysqlUpdatedAt: string | null
+  elasticsearchUpdatedAt: string | null
+}
+
 export interface InspectionAction {
   actionId: string
   type: 'REINDEX'
@@ -49,9 +56,37 @@ export interface InspectionAction {
     elasticsearchDocumentCount?: number
     difference?: number
     outboxPendingCount?: number
+    sampleCheckedCount?: number
+    sampleMismatchCount?: number
+    sampleMismatches?: SearchMismatch[]
+  }
+  result?: {
+    generatedEvents?: number
   }
   createdAt: string
   expiresAt: string
+  startedAt?: string
+  attempted?: boolean
+}
+
+export interface InspectionAuditRecord {
+  auditId: string
+  actionId: string
+  adminId: string
+  type: 'REINDEX'
+  status: InspectionActionStatus
+  message: string
+  preview: Record<string, unknown>
+  result: Record<string, unknown>
+  actionCreatedAt: string
+  expiresAt: string
+  startedAt: string
+  attempted: boolean
+  recordedAt: string
+}
+
+export function getCurrentInspectionActionApi() {
+  return get<InspectionAction | null>('/admin/inspections/actions/current')
 }
 
 export function prepareReindexApi() {
@@ -68,4 +103,8 @@ export function cancelInspectionActionApi(actionId: string) {
 
 export function refreshInspectionActionApi(actionId: string) {
   return get<InspectionAction>(`/admin/inspections/actions/${actionId}`)
+}
+
+export function getInspectionActionAuditApi(actionId: string) {
+  return get<InspectionAuditRecord[]>(`/admin/inspections/actions/${actionId}/audit`)
 }

@@ -24,6 +24,7 @@ async function setupAdmin(page: Page, latestReport: unknown) {
   }, adminUser)
   await page.route('**/api/auth/me', route => json(route, adminUser))
   await page.route('**/api/admin/inspections/latest', route => json(route, latestReport))
+  await page.route('**/api/admin/inspections/actions/current', route => json(route, null))
   await page.route('**/api/admin/products?*', route => json(route, emptyPage(1)))
   await page.route('**/api/admin/brands?*', route => json(route, emptyPage(100)))
   await page.route('**/api/admin/categories/tree', route => json(route, []))
@@ -222,4 +223,95 @@ test('索引一致时只提示无需重建', async ({ page }) => {
   await expect(page.getByText('MySQL 与 ES 当前一致，无需重建索引。', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '确认执行', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '取消操作', exact: true })).toHaveCount(0)
+})
+
+test('刷新页面后恢复未知操作并自动复检', async ({ page }) => {
+  let refreshCount = 0
+  await setupAdmin(page, null)
+  await page.route('**/api/admin/inspections/actions/current', route => json(route, {
+    ...reindexPreview,
+    status: 'UNKNOWN',
+    message: '重建已调用，索引仍在同步，请稍后复检。',
+    attempted: true,
+  }))
+  await page.route('**/api/admin/inspections/actions/reindex-1', route => {
+    refreshCount += 1
+    return json(route, {
+      ...reindexPreview,
+      status: 'SUCCEEDED',
+      message: '索引当前一致，操作复检已完成。',
+      attempted: true,
+    })
+  })
+
+  await page.goto('/admin')
+
+  await expect(page.getByText('索引当前一致，操作复检已完成。', { exact: true })).toBeVisible({ timeout: 10000 })
+  expect(refreshCount).toBe(1)
+})
+
+test('可以查看持久化审计并关闭长期未知操作', async ({ page }) => {
+  await setupAdmin(page, null)
+  await page.route('**/api/admin/inspections/actions/current', route => json(route, {
+    ...reindexPreview,
+    status: 'UNKNOWN',
+    message: '重建已调用，索引仍在同步，请稍后复检。',
+    attempted: true,
+  }))
+  await page.route('**/api/admin/inspections/actions/reindex-1/audit', route => json(route, [{
+    auditId: '10',
+    actionId: 'reindex-1',
+    adminId: '1',
+    type: 'REINDEX',
+    status: 'EXECUTING',
+    message: '重建已调用，正在复核。',
+    preview: reindexPreview.preview,
+    result: { generatedEvents: 12030 },
+    actionCreatedAt: reindexPreview.createdAt,
+    expiresAt: reindexPreview.expiresAt,
+    startedAt: reindexPreview.createdAt,
+    attempted: true,
+    recordedAt: '2027-01-02T00:01:00Z',
+  }]))
+  await page.route('**/api/admin/inspections/actions/reindex-1/cancel', route => json(route, {
+    ...reindexPreview,
+    status: 'CANCELLED',
+    message: '已关闭结果未知的操作，未自动重放重建；可重新生成预览。',
+    attempted: true,
+  }))
+
+  await page.goto('/admin')
+  await page.locator('.audit-history summary').click()
+  await expect(page.getByText('生成事件：12030；已发起执行：是', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '关闭操作', exact: true }).click()
+
+  await expect(page.getByText('已关闭结果未知的操作，未自动重放重建；可重新生成预览。', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '生成重建预览', exact: true })).toBeVisible()
+})
+
+test('数量一致时也会展示抽样内容异常', async ({ page }) => {
+  await setupAdmin(page, null)
+  await page.route('**/api/admin/inspections/actions/current', route => json(route, {
+    ...reindexPreview,
+    preview: {
+      ...reindexPreview.preview,
+      elasticsearchDocumentCount: 101,
+      difference: 0,
+      sampleCheckedCount: 5,
+      sampleMismatchCount: 1,
+      sampleMismatches: [{
+        productId: '10000',
+        reason: 'CONTENT_OR_VERSION_MISMATCH',
+        mysqlUpdatedAt: '2027-01-02T00:00:00Z',
+        elasticsearchUpdatedAt: '2027-01-01T00:00:00Z',
+      }],
+    },
+  }))
+
+  await page.goto('/admin')
+
+  await expect(page.getByText('抽样内容异常', { exact: true })).toBeVisible()
+  await expect(page.locator('.consistency-grid')).toContainText('1 / 5')
+  await page.locator('.mismatch-details summary').click()
+  await expect(page.getByText('商品 10000：CONTENT_OR_VERSION_MISMATCH', { exact: true })).toBeVisible()
 })

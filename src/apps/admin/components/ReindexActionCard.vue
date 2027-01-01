@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   cancelInspectionActionApi,
   confirmInspectionActionApi,
+  getCurrentInspectionActionApi,
+  getInspectionActionAuditApi,
   prepareReindexApi,
   refreshInspectionActionApi,
 } from '../api/inspection'
-import type { InspectionAction, InspectionActionStatus } from '../api/inspection'
+import type { InspectionAction, InspectionActionStatus, InspectionAuditRecord } from '../api/inspection'
 
 const action = ref<InspectionAction | null>(null)
 const busy = ref(false)
 const errorMessage = ref('')
+const auditRecords = ref<InspectionAuditRecord[]>([])
+const auditError = ref('')
+const auditLoading = ref(false)
+let refreshTimer: ReturnType<typeof setTimeout> | undefined
 
 const statusLabels: Record<InspectionActionStatus, string> = {
   NO_ACTION: '无需处理',
@@ -24,6 +30,20 @@ const statusLabels: Record<InspectionActionStatus, string> = {
 }
 
 const canPrepare = computed(() => !action.value || !['PENDING', 'EXECUTING', 'UNKNOWN'].includes(action.value.status))
+
+onMounted(async () => {
+  await run(async () => {
+    action.value = await getCurrentInspectionActionApi()
+  }, '未完结操作恢复失败')
+})
+
+onUnmounted(clearRefreshTimer)
+
+watch(() => action.value?.status, scheduleRefresh)
+watch(() => action.value?.actionId, () => {
+  auditRecords.value = []
+  auditError.value = ''
+})
 
 async function prepare() {
   if (busy.value) return
@@ -40,17 +60,31 @@ async function confirm() {
 }
 
 async function cancel() {
-  if (busy.value || action.value?.status !== 'PENDING') return
+  if (busy.value || !['PENDING', 'UNKNOWN'].includes(action.value?.status || '')) return
   await run(async () => {
     action.value = await cancelInspectionActionApi(action.value!.actionId)
-  }, '取消操作失败')
+  }, '取消或关闭操作失败')
 }
 
 async function refresh() {
-  if (busy.value || action.value?.status !== 'UNKNOWN') return
+  if (busy.value || !['EXECUTING', 'UNKNOWN'].includes(action.value?.status || '')) return
   await run(async () => {
     action.value = await refreshInspectionActionApi(action.value!.actionId)
   }, '操作结果刷新失败')
+  scheduleRefresh()
+}
+
+async function loadAudit() {
+  if (!action.value?.actionId || auditLoading.value) return
+  auditLoading.value = true
+  auditError.value = ''
+  try {
+    auditRecords.value = await getInspectionActionAuditApi(action.value.actionId)
+  } catch (error) {
+    auditError.value = error instanceof Error ? error.message : '操作审计加载失败'
+  } finally {
+    auditLoading.value = false
+  }
 }
 
 async function run(operation: () => Promise<void>, fallback: string) {
@@ -63,6 +97,18 @@ async function run(operation: () => Promise<void>, fallback: string) {
   } finally {
     busy.value = false
   }
+}
+
+function scheduleRefresh() {
+  clearRefreshTimer()
+  if (['EXECUTING', 'UNKNOWN'].includes(action.value?.status || '')) {
+    refreshTimer = setTimeout(refresh, 5000)
+  }
+}
+
+function clearRefreshTimer() {
+  if (refreshTimer) clearTimeout(refreshTimer)
+  refreshTimer = undefined
 }
 
 function tagType(status: InspectionActionStatus) {
@@ -83,7 +129,7 @@ function formatTime(value: string) {
       <div class="reindex-header">
         <div>
           <h3>商品索引重建</h3>
-          <p>仅处理 MySQL 与 Elasticsearch 的数量差异，执行前再次检查，执行后自动复核。</p>
+          <p>检查数量与抽样内容，执行前再次检查，执行后自动复核并保留操作审计。</p>
         </div>
         <el-button v-if="canPrepare" type="primary" plain :loading="busy" @click="prepare">
           生成重建预览
@@ -116,7 +162,24 @@ function formatTime(value: string) {
           <dt>待同步事件</dt>
           <dd>{{ action.preview.outboxPendingCount ?? '—' }}</dd>
         </div>
+        <div>
+          <dt>抽样内容异常</dt>
+          <dd>{{ action.preview.sampleMismatchCount ?? 0 }} / {{ action.preview.sampleCheckedCount ?? 0 }}</dd>
+        </div>
       </dl>
+
+      <details v-if="action.preview.sampleMismatches?.length" class="mismatch-details">
+        <summary>查看抽样异常</summary>
+        <ul>
+          <li v-for="item in action.preview.sampleMismatches" :key="item.productId">
+            商品 {{ item.productId }}：{{ item.reason }}
+          </li>
+        </ul>
+      </details>
+
+      <p v-if="action.result?.generatedEvents !== undefined" class="event-result">
+        本次已生成 {{ action.result.generatedEvents }} 条商品事件。
+      </p>
 
       <div v-if="action.status === 'PENDING'" class="confirmation-panel">
         <p>预览有效期至 {{ formatTime(action.expiresAt) }}。确认后将执行全量索引重建，期间请勿重复操作。</p>
@@ -126,11 +189,31 @@ function formatTime(value: string) {
         </div>
       </div>
       <div v-else-if="action.status === 'EXECUTING'" class="executing-state" v-loading="true">
-        正在执行并核对结果，请稍候。
+        正在执行并核对结果，系统会自动刷新。
       </div>
       <div v-else-if="action.status === 'UNKNOWN'" class="action-buttons">
         <el-button type="warning" :loading="busy" @click="refresh">刷新结果</el-button>
+        <el-button :disabled="busy" @click="cancel">关闭操作</el-button>
       </div>
+
+      <details v-if="action.actionId" class="audit-history" @toggle="loadAudit">
+        <summary>查看操作审计</summary>
+        <p v-if="auditLoading">正在加载审计记录…</p>
+        <el-alert v-else-if="auditError" :title="auditError" type="error" :closable="false" />
+        <el-empty v-else-if="!auditRecords.length" description="暂无审计记录" :image-size="48" />
+        <ol v-else>
+          <li v-for="record in auditRecords" :key="record.auditId">
+            <div>
+              <el-tag size="small" :type="tagType(record.status)">{{ statusLabels[record.status] }}</el-tag>
+              <span>{{ formatTime(record.recordedAt) }}</span>
+            </div>
+            <p>{{ record.message }}</p>
+            <small v-if="record.result.generatedEvents !== undefined">
+              生成事件：{{ record.result.generatedEvents }}；已发起执行：{{ record.attempted ? '是' : '否' }}
+            </small>
+          </li>
+        </ol>
+      </details>
     </template>
   </el-card>
 </template>
@@ -164,7 +247,7 @@ function formatTime(value: string) {
 }
 .consistency-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   margin: 0 0 16px;
 }
@@ -195,7 +278,37 @@ function formatTime(value: string) {
   min-height: 42px;
   color: var(--el-text-color-secondary);
 }
-@media (max-width: 900px) {
+.mismatch-details,
+.audit-history,
+.event-result {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.audit-history {
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.audit-history ol {
+  padding-left: 22px;
+}
+.audit-history li {
+  padding: 8px 0;
+}
+.audit-history li div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.audit-history li p {
+  margin: 6px 0;
+  color: var(--el-text-color-secondary);
+}
+@media (max-width: 1100px) {
+  .consistency-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
   .consistency-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
