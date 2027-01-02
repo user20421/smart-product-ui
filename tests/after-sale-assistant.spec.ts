@@ -244,3 +244,22 @@ test('管理员可以查看后台运行状态与模型用量', async ({ page }) 
   await expect(page.getByText('自动任务额度：8/100', { exact: true })).toBeVisible()
   await expect(page.getByText('模型调用 16 次（失败 1）；Token 输入 3200，输出 1100', { exact: true })).toBeVisible()
 })
+
+
+test('状态接口首次失败后自动重试并恢复', async ({ page }) => {
+  await page.clock.install()
+  await setup(page)
+  let calls = 0
+  await page.route('**/api/admin/after-sales/assistant/auto/status', route => {
+    calls += 1
+    if (calls === 1) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
+    return json(route, autoStatus)
+  })
+
+  await page.goto('/admin/after-sales')
+  await expect(page.getByText('运行状态暂时无法获取，请稍后刷新。', { exact: true })).toBeVisible()
+  await page.clock.fastForward(15000)
+
+  await expect(page.getByText('自动任务额度：8/100', { exact: true })).toBeVisible()
+  expect(calls).toBeGreaterThanOrEqual(2)
+})

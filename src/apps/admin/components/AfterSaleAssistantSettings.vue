@@ -54,7 +54,7 @@ async function loadStatus() {
 
 function scheduleStatusRefresh() {
   clearStatusTimer()
-  if (automaticMode.value) {
+  if (automaticMode.value || statusError.value) {
     statusTimer = setTimeout(async () => {
       await loadStatus()
       emit('updated')
