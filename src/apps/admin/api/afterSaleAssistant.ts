@@ -1,6 +1,6 @@
 import { get, post, put } from '../../../shared/api/http'
 
-export type AssistantMode = 'REVIEW_ONLY' | 'AUTO' | 'DISABLED'
+export type AssistantMode = 'PREVIEW' | 'SINGLE_AUTO' | 'ALL_AUTO' | 'DISABLED'
 export type ReviewDecision = 'APPROVE' | 'REJECT' | 'MANUAL' | 'NONE'
 
 export interface AssistantSettings {
@@ -43,6 +43,41 @@ export interface ReviewAuditRecord {
   summary: string
   message: string
   createdAt: string
+}
+
+const RULE_LABELS: Record<string, string> = {
+  ALREADY_HANDLED: '申请已由其他流程处理',
+  ORDER_NOT_COMPLETED: '订单尚未确认收货',
+  PAYMENT_NOT_SUCCESSFUL: '没有有效的支付成功记录',
+  INVALID_REFUND: '退款金额或数量无效',
+  AFTER_SALE_QUANTITY_EXCEEDED: '申请数量超过可退数量',
+  REFUND_ITEM_MISMATCH: '退款明细与订单快照不一致',
+  REFUND_TOTAL_MISMATCH: '退款汇总与申请明细不一致',
+  REFUND_EXCEEDS_PAYMENT: '退款金额超过支付金额',
+  AFTER_SALE_EXPIRED: '已超过售后申请期限',
+  OVERLAPPING_PENDING: '同一订单存在其他待审核申请',
+  HIGH_AMOUNT: '退款金额超过自动通过上限',
+  REASON_MISSING: '用户未填写退款理由',
+  POLICY_APPROVE_ELIGIBLE: '符合低风险自动通过条件',
+  MEMBER_HAS_PRIOR_REJECTION: '会员历史存在拒绝记录',
+  MISSING_EVIDENCE: '缺少相关证明材料',
+  MISSING_EVIDENCE_FOR_SHORT_SHIPMENT: '少发商品需要核实发货凭证',
+  REQUESTED_QUANTITY_EXCEEDS_ORDERED: '申请数量超过订购数量',
+  MODEL_UNAVAILABLE: '模型暂时不可用，需要人工核对',
+  OTHER_RISK: '存在其他风险，需要人工核对',
+}
+
+export function afterSaleRuleLabel(code: string) {
+  return RULE_LABELS[code] || '其他审核规则，请人工核对'
+}
+
+export function afterSaleRiskLabel(flag: string) {
+  if (/[\u4e00-\u9fff]/.test(flag)) return flag
+  const code = flag.split(/[:\s]/, 1)[0]
+  if (code.startsWith('MISSING_EVIDENCE')) return RULE_LABELS.MISSING_EVIDENCE_FOR_SHORT_SHIPMENT
+  if (code.startsWith('REFUND_AMOUNT_EXCEEDS') || code === 'HIGH_AMOUNT' || flag.startsWith('refundAmount=')) return RULE_LABELS.HIGH_AMOUNT
+  if (code.startsWith('MEMBER_HAS_PRIOR_REJECTION') || flag.startsWith('memberRejectedCount=')) return RULE_LABELS.MEMBER_HAS_PRIOR_REJECTION
+  return RULE_LABELS[code] || '存在其他风险，请人工核对'
 }
 
 export function getAfterSaleAssistantSettingsApi() {

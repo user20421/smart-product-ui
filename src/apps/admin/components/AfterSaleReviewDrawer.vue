@@ -5,6 +5,8 @@ import {
   confirmAfterSaleReviewApi,
   getAfterSaleReviewApi,
   getAfterSaleReviewAuditApi,
+  afterSaleRiskLabel,
+  afterSaleRuleLabel,
 } from '../api/afterSaleAssistant'
 import type { AfterSaleReview, ReviewAuditRecord } from '../api/afterSaleAssistant'
 
@@ -145,15 +147,20 @@ function tagType(decision: string) {
       <section class="review-section">
         <h4>规则与风险</h4>
         <p>{{ review.rules.reason || review.rules.recommendation || '暂无规则说明' }}</p>
-        <el-tag v-for="code in review.rules.ruleCodes || []" :key="code" size="small" effect="plain">{{ code }}</el-tag>
+        <el-tag v-for="code in review.rules.ruleCodes || []" :key="code" size="small" effect="plain">{{ afterSaleRuleLabel(code) }}</el-tag>
         <el-alert
           v-for="flag in review.analysis.riskFlags || []"
           :key="flag"
-          :title="flag"
+          :title="afterSaleRiskLabel(flag)"
           type="warning"
           :closable="false"
           class="risk-item"
         />
+        <details v-if="(review.rules.ruleCodes || []).length || (review.analysis.riskFlags || []).length" class="technical-details">
+          <summary>技术详情</summary>
+          <code v-for="code in review.rules.ruleCodes || []" :key="'rule-' + code">{{ code }}</code>
+          <code v-for="flag in review.analysis.riskFlags || []" :key="'risk-' + flag">{{ flag }}</code>
+        </details>
       </section>
 
       <section v-if="review.result.status" class="review-section">
@@ -232,6 +239,12 @@ function tagType(decision: string) {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+.technical-details code {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  color: var(--el-text-color-secondary);
 }
 .audit-details {
   border-top: 1px solid var(--el-border-color-lighter);

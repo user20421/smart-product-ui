@@ -129,7 +129,7 @@ test('管理员按原申请审批整份售后', async ({ page }) => {
     records: [afterSale], total: 1, pageNum: 1, pageSize: 10, pages: 1,
   }))
   await page.route('**/api/admin/after-sales/assistant/settings', route => json(route, {
-    id: '1', mode: 'REVIEW_ONLY', autoApproveMaxAmount: 100, afterSaleMaxAgeDays: 7,
+    id: '1', mode: 'PREVIEW', autoApproveMaxAmount: 100, afterSaleMaxAgeDays: 7,
     autoRejectEnabled: true, version: 0, updatedAt: '2027-01-02T00:00:00Z',
   }))
   await page.route('**/api/admin/after-sales/20/approve', async route => {

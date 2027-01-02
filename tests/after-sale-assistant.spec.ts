@@ -13,7 +13,7 @@ function json(route: Route, data: unknown) {
 }
 
 const settings = {
-  id: '1', mode: 'REVIEW_ONLY', autoApproveMaxAmount: 100, afterSaleMaxAgeDays: 7,
+  id: '1', mode: 'PREVIEW', autoApproveMaxAmount: 100, afterSaleMaxAgeDays: 7,
   autoRejectEnabled: true, version: 0, updatedAt: '2027-01-02T00:00:00Z',
 }
 
@@ -23,7 +23,7 @@ const baseReview = {
   afterSaleNo: 'AS-TEST-1',
   status: 'WAITING_ADMIN',
   decision: 'APPROVE',
-  mode: 'REVIEW_ONLY',
+  mode: 'SINGLE_AUTO',
   summary: '订单和退款金额一致，建议通过。',
   facts: {
     refundAmount: 99, totalQuantity: 1, orderStatus: 'COMPLETED', paymentStatus: 'SUCCESS', reason: '不想要了',
@@ -78,6 +78,8 @@ test('智能预审后由管理员确认通过', async ({ page }) => {
   await page.goto('/admin/after-sales')
   await page.getByRole('button', { name: '智能审核', exact: true }).click()
   await expect(page.getByText('订单和退款金额一致，建议通过。', { exact: true })).toBeVisible()
+  await expect(page.locator('.review-section .el-tag').first()).toHaveText('符合低风险自动通过条件')
+  await expect(page.getByText('POLICY_APPROVE_ELIGIBLE', { exact: true })).toBeHidden()
   await page.getByRole('button', { name: '同意申请', exact: true }).click()
 
   await expect(page.getByText('已通过', { exact: true })).toBeVisible()
@@ -123,13 +125,13 @@ test('需要证据的申请转人工并可由管理员拒绝', async ({ page }) 
   await page.goto('/admin/after-sales')
   await page.getByRole('button', { name: '智能审核', exact: true }).click()
   await expect(page.getByText('转人工审核', { exact: true })).toBeVisible()
-  await expect(page.getByText('缺少发货凭证', { exact: true })).toBeVisible()
+  await expect(page.locator('.risk-item').getByText('缺少发货凭证', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '拒绝申请', exact: true }).click()
 
   await expect(page.getByRole('dialog', { name: '智能售后助手' }).getByText('已拒绝', { exact: true })).toBeVisible()
 })
 
-test('管理员可以切换为自动审核模式', async ({ page }) => {
+test('管理员可以切换为单笔自动审核模式', async ({ page }) => {
   let submitted: any = null
   await setup(page)
   await page.route('**/api/admin/after-sales/assistant/settings', async route => {
@@ -143,11 +145,11 @@ test('管理员可以切换为自动审核模式', async ({ page }) => {
 
   await page.goto('/admin/after-sales')
   await page.locator('.assistant-settings .el-select').click()
-  await page.getByRole('option', { name: '允许自动审核', exact: true }).click()
+  await page.getByRole('option', { name: '单笔自动审核', exact: true }).click()
   await page.getByRole('button', { name: '保存设置', exact: true }).click()
 
   await expect(page.getByText('智能售后设置已保存', { exact: true })).toBeVisible()
-  expect(submitted.mode).toBe('AUTO')
+  expect(submitted.mode).toBe('SINGLE_AUTO')
   expect(submitted.autoApproveMaxAmount).toBe(100)
   expect(submitted.version).toBe(0)
 })
@@ -199,4 +201,27 @@ test('审核结果缺少辅助映射时仍展示人工结果', async ({ page }) 
   await expect(dialog.getByText('转人工审核', { exact: true })).toBeVisible()
   await expect(dialog.getByText('暂无规则说明', { exact: true })).toBeVisible()
   expect(pageErrors).toEqual([])
+})
+
+
+test('管理员可以启用全部自动审核并理解其工作方式', async ({ page }) => {
+  let submitted: any = null
+  await setup(page)
+  await page.route('**/api/admin/after-sales/assistant/settings', async route => {
+    if (route.request().method() === 'PUT') {
+      submitted = route.request().postDataJSON()
+      return json(route, { ...settings, ...submitted, version: 1 })
+    }
+    return json(route, settings)
+  })
+
+  await page.goto('/admin/after-sales')
+  await page.locator('.assistant-settings .el-select').click()
+  await expect(page.getByRole('option', { name: '智能预审（自动分析）', exact: true })).toBeVisible()
+  await page.getByRole('option', { name: '全部自动审核', exact: true }).click()
+  await expect(page.getByText('后台持续分批处理待审核申请，低风险自动执行，其余转人工。', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '保存设置', exact: true }).click()
+
+  await expect(page.getByText('智能售后设置已保存', { exact: true })).toBeVisible()
+  expect(submitted.mode).toBe('ALL_AUTO')
 })
