@@ -13,6 +13,24 @@ export interface AssistantSettings {
   updatedAt: string
 }
 
+export interface AfterSaleAutoStatus {
+  mode: AssistantMode
+  schedulerEnabled: boolean
+  running: boolean
+  dailyUsed: number
+  dailyLimit: number
+  pendingCount: number
+  totalToday: number
+  succeededToday: number
+  manualToday: number
+  failedToday: number
+  modelCalls: number
+  failedModelCalls: number
+  modelUsageAvailable: boolean
+  inputTokens: number
+  outputTokens: number
+}
+
 export interface AfterSaleReview {
   reviewId: string
   afterSaleId: string
@@ -82,6 +100,10 @@ export function afterSaleRiskLabel(flag: string) {
 
 export function getAfterSaleAssistantSettingsApi() {
   return get<AssistantSettings>('/admin/after-sales/assistant/settings')
+}
+
+export function getAfterSaleAutoStatusApi() {
+  return get<AfterSaleAutoStatus>('/admin/after-sales/assistant/auto/status')
 }
 
 export function updateAfterSaleAssistantSettingsApi(data: {

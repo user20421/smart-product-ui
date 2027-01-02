@@ -132,6 +132,11 @@ test('管理员按原申请审批整份售后', async ({ page }) => {
     id: '1', mode: 'PREVIEW', autoApproveMaxAmount: 100, afterSaleMaxAgeDays: 7,
     autoRejectEnabled: true, version: 0, updatedAt: '2027-01-02T00:00:00Z',
   }))
+  await page.route('**/api/admin/after-sales/assistant/auto/status', route => json(route, {
+    mode: 'PREVIEW', schedulerEnabled: true, running: true, dailyUsed: 0, dailyLimit: 100,
+    pendingCount: 1, totalToday: 0, succeededToday: 0, manualToday: 0, failedToday: 0,
+    modelCalls: 0, failedModelCalls: 0, modelUsageAvailable: true, inputTokens: 0, outputTokens: 0,
+  }))
   await page.route('**/api/admin/after-sales/20/approve', async route => {
     expect(route.request().method()).toBe('POST')
     afterSale = { ...afterSale, status: 'COMPLETED', completedAt: '2026-12-27T10:30:00' }

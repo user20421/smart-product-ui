@@ -95,7 +95,7 @@ async function review(afterSale: AfterSale, approved: boolean) {
       </div>
     </div>
 
-    <AfterSaleAssistantSettings />
+    <AfterSaleAssistantSettings @updated="load" />
 
     <section class="page-card filter-card">
       <el-form inline @submit.prevent="search">

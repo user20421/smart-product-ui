@@ -17,6 +17,12 @@ const settings = {
   autoRejectEnabled: true, version: 0, updatedAt: '2027-01-02T00:00:00Z',
 }
 
+const autoStatus = {
+  mode: 'PREVIEW', schedulerEnabled: true, running: true, dailyUsed: 8, dailyLimit: 100,
+  pendingCount: 12, totalToday: 8, succeededToday: 5, manualToday: 2, failedToday: 1,
+  modelCalls: 16, failedModelCalls: 1, modelUsageAvailable: true, inputTokens: 3200, outputTokens: 1100,
+}
+
 const baseReview = {
   reviewId: 'R1',
   afterSaleId: '20',
@@ -51,6 +57,7 @@ async function setup(page: Page) {
   }, admin)
   await page.route('**/api/auth/me', route => json(route, admin))
   await page.route('**/api/admin/after-sales/assistant/settings', route => json(route, settings))
+  await page.route('**/api/admin/after-sales/assistant/auto/status', route => json(route, autoStatus))
   await page.route('**/api/admin/after-sales?*', route => json(route, {
     records: [{
       id: '20', afterSaleNo: 'AS-TEST-1', orderId: '1', orderNo: 'ORD-TEST-1', status: 'PENDING',
@@ -224,4 +231,16 @@ test('管理员可以启用全部自动审核并理解其工作方式', async ({
 
   await expect(page.getByText('智能售后设置已保存', { exact: true })).toBeVisible()
   expect(submitted.mode).toBe('ALL_AUTO')
+})
+
+
+test('管理员可以查看后台运行状态与模型用量', async ({ page }) => {
+  await setup(page)
+  await page.goto('/admin/after-sales')
+
+  await expect(page.getByText('运行中', { exact: true })).toBeVisible()
+  await expect(page.getByText('12', { exact: true })).toBeVisible()
+  await expect(page.getByText('成功 5 · 转人工 2 · 异常/待确认 1', { exact: true })).toBeVisible()
+  await expect(page.getByText('自动任务额度：8/100', { exact: true })).toBeVisible()
+  await expect(page.getByText('模型调用 16 次（失败 1）；Token 输入 3200，输出 1100', { exact: true })).toBeVisible()
 })

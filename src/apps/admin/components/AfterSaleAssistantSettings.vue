@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getAfterSaleAssistantSettingsApi, updateAfterSaleAssistantSettingsApi } from '../api/afterSaleAssistant'
-import type { AssistantMode } from '../api/afterSaleAssistant'
+import { getAfterSaleAssistantSettingsApi, getAfterSaleAutoStatusApi, updateAfterSaleAssistantSettingsApi } from '../api/afterSaleAssistant'
+import type { AfterSaleAutoStatus, AssistantMode } from '../api/afterSaleAssistant'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -11,6 +11,11 @@ const mode = ref<AssistantMode>('DISABLED')
 const maxAmount = ref(100)
 const maxAgeDays = ref(7)
 const autoRejectEnabled = ref(true)
+const status = ref<AfterSaleAutoStatus | null>(null)
+const statusError = ref(false)
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+const emit = defineEmits<{ updated: [] }>()
+const automaticMode = computed(() => ['PREVIEW', 'ALL_AUTO'].includes(status.value?.mode || 'DISABLED'))
 const modeDescription = computed(() => ({
   PREVIEW: '后台分批分析待审核申请，只生成建议，不执行同意或拒绝。',
   SINGLE_AUTO: '管理员逐笔点击智能审核，符合条件的申请自动执行。',
@@ -32,7 +37,36 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+  await loadStatus()
+  scheduleStatusRefresh()
 })
+
+onUnmounted(clearStatusTimer)
+
+async function loadStatus() {
+  try {
+    status.value = await getAfterSaleAutoStatusApi()
+    statusError.value = false
+  } catch {
+    statusError.value = true
+  }
+}
+
+function scheduleStatusRefresh() {
+  clearStatusTimer()
+  if (automaticMode.value) {
+    statusTimer = setTimeout(async () => {
+      await loadStatus()
+      emit('updated')
+      scheduleStatusRefresh()
+    }, 15000)
+  }
+}
+
+function clearStatusTimer() {
+  if (statusTimer) clearTimeout(statusTimer)
+  statusTimer = undefined
+}
 
 async function save() {
   if (saving.value) return
@@ -47,6 +81,9 @@ async function save() {
     })
     version.value = settings.version
     ElMessage.success('智能售后设置已保存')
+    await loadStatus()
+    emit('updated')
+    scheduleStatusRefresh()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '智能售后设置保存失败')
   } finally {
@@ -84,6 +121,20 @@ async function save() {
       </el-form-item>
     </el-form>
     <p class="mode-description">{{ modeDescription }}</p>
+    <div v-if="status" class="status-panel">
+      <div class="status-grid">
+        <span>自动领取：<strong>{{ automaticMode && status.running ? '运行中' : '已关闭' }}</strong></span>
+        <span>待审核：<strong>{{ status.pendingCount }}</strong> 笔</span>
+        <span>今日自动处理：<strong>{{ status.totalToday }}</strong> 笔</span>
+        <span>成功 {{ status.succeededToday }} · 转人工 {{ status.manualToday }} · 异常/待确认 {{ status.failedToday }}</span>
+        <span>自动任务额度：{{ status.dailyUsed }}/{{ status.dailyLimit }}</span>
+      </div>
+      <p v-if="status.modelUsageAvailable" class="usage-line">
+        模型调用 {{ status.modelCalls }} 次（失败 {{ status.failedModelCalls }}）；Token 输入 {{ status.inputTokens }}，输出 {{ status.outputTokens }}
+      </p>
+      <p v-else class="usage-line">模型用量统计暂不可用</p>
+    </div>
+    <p v-else-if="statusError" class="usage-line">运行状态暂时无法获取，请稍后刷新。</p>
   </section>
 </template>
 
@@ -108,6 +159,22 @@ async function save() {
   margin: 0;
   color: var(--el-text-color-secondary);
   font-size: 13px;
+}
+.status-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.status-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-size: 13px;
+}
+.usage-line {
+  margin: 8px 0 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 .assistant-settings {
   margin-bottom: 16px;
