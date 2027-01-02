@@ -68,8 +68,6 @@ async function mockStorefront(page: Page) {
 
 async function mockAdminDashboard(page: Page) {
   await page.route('**/api/auth/me', route => json(route, adminProfile))
-  await page.route('**/api/admin/inspections/latest', route => json(route, null))
-  await page.route('**/api/admin/inspections/actions/current', route => json(route, null))
   await page.route('**/api/admin/products?*', route => json(route, {
     records: [], total: 0, pageNum: 1, pageSize: 1, pages: 0,
   }))

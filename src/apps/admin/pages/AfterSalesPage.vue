@@ -5,12 +5,19 @@ import { approveAfterSaleApi, getAfterSalesApi, rejectAfterSaleApi } from '../ap
 import { afterSaleStatusMeta } from '../../member/utils/order'
 import { formatDateTime } from '../utils/product'
 import PaginationBar from '../../../shared/components/PaginationBar.vue'
+import AfterSaleAssistantSettings from '../components/AfterSaleAssistantSettings.vue'
+import AfterSaleReviewDrawer from '../components/AfterSaleReviewDrawer.vue'
+import { reviewAfterSaleApi } from '../api/afterSaleAssistant'
+import type { AfterSaleReview } from '../api/afterSaleAssistant'
 import type { AfterSale, AfterSaleStatus } from '../../member/types/order'
 
 const afterSales = ref<AfterSale[]>([])
 const loading = ref(false)
 const total = ref(0)
 const reviewingId = ref<string | null>(null)
+const assistantStartingId = ref<string | null>(null)
+const reviewDrawerVisible = ref(false)
+const activeReview = ref<AfterSaleReview | null>(null)
 const query = reactive({
   pageNum: 1,
   pageSize: 10,
@@ -36,6 +43,20 @@ async function load() {
 function search() {
   query.pageNum = 1
   load()
+}
+
+async function smartReview(afterSale: AfterSale) {
+  if (assistantStartingId.value) return
+  assistantStartingId.value = afterSale.id
+  try {
+    activeReview.value = await reviewAfterSaleApi(afterSale.id)
+    reviewDrawerVisible.value = true
+    if (activeReview.value.status === 'SUCCEEDED') await load()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '智能审核失败')
+  } finally {
+    assistantStartingId.value = null
+  }
 }
 
 async function review(afterSale: AfterSale, approved: boolean) {
@@ -73,6 +94,8 @@ async function review(afterSale: AfterSale, approved: boolean) {
         <p>按会员提交的原始申请整份审批</p>
       </div>
     </div>
+
+    <AfterSaleAssistantSettings />
 
     <section class="page-card filter-card">
       <el-form inline @submit.prevent="search">
@@ -126,9 +149,10 @@ async function review(afterSale: AfterSale, approved: boolean) {
         <el-table-column label="申请时间" width="160">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" align="center" fixed="right">
+        <el-table-column label="操作" width="235" align="center" fixed="right">
           <template #default="{ row }">
             <template v-if="row.status === 'PENDING'">
+              <el-button link type="primary" :loading="assistantStartingId === row.id" @click="smartReview(row)">智能审核</el-button>
               <el-button link type="success" :loading="reviewingId === row.id" @click="review(row, true)">同意</el-button>
               <el-button link type="danger" :loading="reviewingId === row.id" @click="review(row, false)">拒绝</el-button>
             </template>
@@ -145,5 +169,7 @@ async function review(afterSale: AfterSale, approved: boolean) {
         @change="load"
       />
     </section>
+
+    <AfterSaleReviewDrawer v-model="reviewDrawerVisible" v-model:review="activeReview" @changed="load" />
   </div>
 </template>
