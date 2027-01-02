@@ -59,23 +59,34 @@ export function updateAfterSaleAssistantSettingsApi(data: {
   return put<AssistantSettings>('/admin/after-sales/assistant/settings', data)
 }
 
-export function reviewAfterSaleApi(afterSaleId: string) {
-  return post<AfterSaleReview>(`/admin/after-sales/assistant/${afterSaleId}/review`, undefined, { timeout: 240000 })
+function normalizeReview(review: AfterSaleReview): AfterSaleReview {
+  return {
+    ...review,
+    facts: review.facts ?? {},
+    analysis: review.analysis ?? {},
+    critic: review.critic ?? {},
+    rules: review.rules ?? {},
+    result: review.result ?? {},
+  }
 }
 
-export function getAfterSaleReviewApi(reviewId: string) {
-  return get<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}`)
+export async function reviewAfterSaleApi(afterSaleId: string) {
+  return normalizeReview(await post<AfterSaleReview>(`/admin/after-sales/assistant/${afterSaleId}/review`, undefined, { timeout: 240000 }))
 }
 
-export function confirmAfterSaleReviewApi(reviewId: string, decision: 'APPROVE' | 'REJECT') {
-  return post<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}/confirm`, undefined, {
+export async function getAfterSaleReviewApi(reviewId: string) {
+  return normalizeReview(await get<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}`))
+}
+
+export async function confirmAfterSaleReviewApi(reviewId: string, decision: 'APPROVE' | 'REJECT') {
+  return normalizeReview(await post<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}/confirm`, undefined, {
     params: { decision },
     timeout: 60000,
-  })
+  }))
 }
 
-export function cancelAfterSaleReviewApi(reviewId: string) {
-  return post<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}/cancel`)
+export async function cancelAfterSaleReviewApi(reviewId: string) {
+  return normalizeReview(await post<AfterSaleReview>(`/admin/after-sales/assistant/reviews/${reviewId}/cancel`))
 }
 
 export function getAfterSaleReviewAuditApi(reviewId: string) {

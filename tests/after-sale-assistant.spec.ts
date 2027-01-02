@@ -176,3 +176,27 @@ test('执行结果未知时只读复核且不重复确认', async ({ page }) => 
   await expect(page.getByText('已通过', { exact: true })).toBeVisible()
   expect(confirmCount).toBe(1)
 })
+
+
+test('审核结果缺少辅助映射时仍展示人工结果', async ({ page }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', error => pageErrors.push(error.message))
+  await setup(page)
+  const incompleteReview: any = {
+    ...baseReview,
+    decision: 'MANUAL',
+    summary: '申请已超过售后期限，需要人工处理。',
+  }
+  delete incompleteReview.rules
+  delete incompleteReview.result
+  await page.route('**/api/admin/after-sales/assistant/20/review', route => json(route, incompleteReview))
+
+  await page.goto('/admin/after-sales')
+  await page.getByRole('button', { name: '智能审核', exact: true }).click()
+
+  const dialog = page.getByRole('dialog', { name: '智能售后助手' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByText('转人工审核', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('暂无规则说明', { exact: true })).toBeVisible()
+  expect(pageErrors).toEqual([])
+})
